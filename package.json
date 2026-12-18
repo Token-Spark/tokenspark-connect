@@ -1,6 +1,6 @@
 {
   "name": "tokenspark-connect",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "tokenspark-connect: 一键把 Claude Code、Codex、WorkBuddy、ChatGPT 接入 TokenSpark 中转 API。",
   "private": true,
   "type": "commonjs",

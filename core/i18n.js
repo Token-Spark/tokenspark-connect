@@ -37,16 +37,29 @@ const CATALOG = Object.freeze({
     'warn.workbuddy.remote': '远程地址：{endpoint}。本工具只保证本地配置与桥接程序正确，不把配置写入等同于远端服务验收通过。',
     'warn.workbuddy.commandPath': '若 WorkBuddy 使用独立 Node 路径，请在应用中把 command 改为本机 Node.js 20+ 的绝对路径。',
 
+    'detail.workbuddy.restart': '写入或修改 models.json 后要完全退出 WorkBuddy（含托盘图标退出）再启动，模型才会出现在下拉列表里。',
+    'detail.chatgpt.webOnly': 'ChatGPT 的自定义连接器在网页版完成：Plugins → Add custom MCP server；桌面端没有自定义 API 地址的入口。',
+    'detail.chatgpt.referenceExists': '已生成连接器字段：{path}；仍需在 ChatGPT 网页里添加并实测。',
+    'warn.workbuddy.keyInModels': 'API Key 将以明文保存在 {path} 的 models.json 里（这是 WorkBuddy 官方的本地存储方式，不上传云端）；0600 权限写入，还原会整文件回滚。',
+    'warn.workbuddy.modelMustExist': '模型 ID {id} 必须存在于 TokenSpark 的可用模型列表；否则模型下拉里会显示“未配置完整”或报 4100。可在应用里重选模型后再写一次。',
+    'warn.workbuddy.legacy': '发现旧版目录配置：{path}。本版本只写 ~/.workbuddy/models.json，不修改旧文件。',
+    'guide.chatgpt.auth': '无认证或 OAuth（以 ChatGPT 工作区允许的方式为准；本工具不写入 Key）',
+    'guide.chatgpt.path': '网页版 ChatGPT → Plugins → + → Add custom MCP server（需在 Settings → Apps → Advanced 里开启 Developer mode）',
+    'guide.chatgpt.step1': '先确认下面这个 MCP Server URL 能从公网访问（HTTPS）。',
+    'guide.chatgpt.step2': '打开网页版 ChatGPT，Settings → Apps → Advanced settings 打开 Developer mode。',
+    'guide.chatgpt.step3': '到 Plugins 页点 +，选 Add custom MCP server，名称填 TokenSpark，Server URL 粘贴上面的地址。',
+    'guide.chatgpt.step4': '认证按工作区允许的方式选择；保存前阅读风险提示并确认。',
+    'guide.chatgpt.step5': '在对话里 @ 选 TokenSpark，让它调用一次 tokenspark_chat，返回内容才算接通。',
     'config.codex.header': '# 本节由 TokenSpark Connect 写入，可用应用内的“还原”回滚；Key 为明文，请确认本机磁盘与备份安全。',
     'config.codex.headerEnv': '# 本节由 TokenSpark Connect 写入，凭据从环境变量 TOKENSPARK_API_KEY 读取，可在应用内“还原”。',
 
     'guide.chatgpt.warning': '这是人工填写参考，不是 ChatGPT 官方可导入格式。',
     'guide.chatgpt.token': '<在 ChatGPT 连接器设置中填写；不要分享真实 Key>',
-    'guide.chatgpt.limitation1': '需要公网 HTTPS，不能直接填写 127.0.0.1 或局域网地址。',
+    'guide.chatgpt.limitation1': 'ChatGPT 没有自定义 base_url / API 端点这一项；连接器地址必须是公网 HTTPS，127.0.0.1 或局域网地址不行。',
     'guide.chatgpt.limitation2': '连接器功能受 ChatGPT 套餐、地区、工作区管理员和 OpenAI 审核政策限制。',
     'guide.chatgpt.limitation3': '此操作不修改 ChatGPT 客户端，也不能改变其默认模型 API。',
     'guide.chatgpt.title': 'TokenSpark × ChatGPT MCP Connector 手工接入说明',
-    'guide.chatgpt.body': 'TokenSpark × ChatGPT MCP Connector 手工接入说明\n\n1. 先确认 TokenSpark 已在 {endpoint} 提供可公网访问的 HTTPS MCP 服务。\n2. 在 ChatGPT 支持连接器的版本中，打开设置 → 连接器/开发者模式（名称以当期客户端为准）。\n3. 新建连接器，名称填写 TokenSpark，URL 填写上述地址。\n4. 按界面支持的方式配置 Bearer Token。不要把真实 Key 写进参考 JSON 后分享。\n5. 保存后，在 ChatGPT 内实际调用一次连接器；只有该调用成功，才能认定接入完成。\n\n能力边界：本助手只生成本目录中的参考文件，没有修改 ChatGPT 客户端，也不会把健康检查成功显示为 ChatGPT 已接入。\n'
+    'guide.chatgpt.body': 'TokenSpark × ChatGPT 连接器（MCP）设置\n\nChatGPT 不能改 base_url，也不支持 OpenAI 兼容的第三方中转直连；唯一入口是自定义 MCP 连接器。\n\n1. MCP Server URL：{endpoint}（必须是公网 HTTPS；本机 127.0.0.1 不行）\n2. 网页版 ChatGPT → Settings → Apps → Advanced settings → 打开 Developer mode\n3. Plugins → + → Add custom MCP server → 名称 TokenSpark，Server URL 填上面的地址\n4. 认证按工作区允许的方式选择（OAuth / 无认证）；本工具不写入你的 Key\n5. 保存后在对话里 @ TokenSpark，调用一次 tokenspark_chat 验证\n\n没有公网 MCP 服务时可在本机跑：\n  TOKENSPARK_API_KEY=<你的 Key> npx tokenspark-connect chatgpt-serve --port 8788\n  cloudflared tunnel --url http://127.0.0.1:8788\n把隧道给出的 https 地址加 /mcp?token=... 填进 ChatGPT。\n\n能力边界：本工具只生成字段和说明，不修改 ChatGPT 客户端，也不会把健康检查显示成 ChatGPT 已接入。\n',
   }),
   en: Object.freeze({
     'state.not_installed': 'Not installed',
@@ -80,16 +93,29 @@ const CATALOG = Object.freeze({
     'warn.workbuddy.remote': 'Remote endpoint: {endpoint}. This tool guarantees the local config and bridge only; a written config is not a remote service acceptance.',
     'warn.workbuddy.commandPath': 'If WorkBuddy uses its own Node runtime, set command to the absolute path of Node.js 20+ inside the app.',
 
+    'detail.workbuddy.restart': 'After writing models.json, quit WorkBuddy completely (including the tray icon) and start it again before the model appears in the picker.',
+    'detail.chatgpt.webOnly': 'ChatGPT custom connectors are created on the web: Plugins → Add custom MCP server. The desktop app has no custom API endpoint field.',
+    'detail.chatgpt.referenceExists': 'Connector fields written: {path}. You still have to add it in ChatGPT on the web and test it there.',
+    'warn.workbuddy.keyInModels': 'The API key is stored in plain text inside {path} (WorkBuddy stores custom models locally and does not upload them). Written with 0600 and fully rolled back by Restore.',
+    'warn.workbuddy.modelMustExist': 'Model id {id} must exist on TokenSpark, otherwise the picker shows “incomplete configuration” or returns 4100. Pick another model in the app and write again if needed.',
+    'warn.workbuddy.legacy': 'Legacy config found: {path}. This version only writes ~/.workbuddy/models.json and never touches the old file.',
+    'guide.chatgpt.auth': 'No authentication or OAuth, whichever the ChatGPT workspace allows (this tool never writes a key)',
+    'guide.chatgpt.path': 'ChatGPT on the web → Plugins → + → Add custom MCP server (enable Developer mode under Settings → Apps → Advanced)',
+    'guide.chatgpt.step1': 'Make sure the MCP Server URL below is reachable from the public internet over HTTPS.',
+    'guide.chatgpt.step2': 'Open ChatGPT on the web, go to Settings → Apps → Advanced settings and turn on Developer mode.',
+    'guide.chatgpt.step3': 'Open Plugins, press +, choose Add custom MCP server, name it TokenSpark and paste the URL.',
+    'guide.chatgpt.step4': 'Pick the authentication your workspace allows, read the risk notice and confirm.',
+    'guide.chatgpt.step5': 'In a chat, type @ and pick TokenSpark, then call tokenspark_chat once. Only a returned answer counts.',
     'config.codex.header': '# Written by TokenSpark Connect. Roll back with Restore inside the app. The key is stored in plain text, so keep this disk and its backups safe.',
     'config.codex.headerEnv': '# Written by TokenSpark Connect. Credentials come from the TOKENSPARK_API_KEY environment variable; roll back with Restore inside the app.',
 
     'guide.chatgpt.warning': 'This is a manual reference, not an importable ChatGPT format.',
     'guide.chatgpt.token': '<Fill in under ChatGPT connector settings; never share a real key>',
-    'guide.chatgpt.limitation1': 'A public HTTPS endpoint is required; 127.0.0.1 and LAN addresses do not work.',
+    'guide.chatgpt.limitation1': 'ChatGPT has no custom base_url / API endpoint field, and the connector URL must be public HTTPS, so 127.0.0.1 or a LAN address will not work.',
     'guide.chatgpt.limitation2': 'Connector support depends on the ChatGPT plan, region, workspace admin and OpenAI review policy.',
     'guide.chatgpt.limitation3': 'This does not modify the ChatGPT client and cannot change its default model API.',
     'guide.chatgpt.title': 'TokenSpark × ChatGPT MCP Connector setup',
-    'guide.chatgpt.body': 'TokenSpark × ChatGPT MCP Connector setup\n\n1. Confirm TokenSpark exposes a public HTTPS MCP service at {endpoint}.\n2. In a ChatGPT build that supports connectors, open Settings → Connectors / developer mode (the label follows the current client).\n3. Create a connector named TokenSpark with the URL above.\n4. Configure the bearer token the way the UI allows. Never paste a real key into the reference JSON and share it.\n5. After saving, call the connector once inside ChatGPT. Only a successful call counts as connected.\n\nBoundary: this assistant only writes the reference files in this folder. It does not modify the ChatGPT client and never reports a health check as a ChatGPT connection.\n'
+    'guide.chatgpt.body': 'TokenSpark × ChatGPT connector (MCP)\n\nChatGPT cannot use a custom base_url and does not accept an OpenAI-compatible relay directly; a custom MCP connector is the only entry point.\n\n1. MCP Server URL: {endpoint} (public HTTPS only; 127.0.0.1 will not work)\n2. ChatGPT on the web → Settings → Apps → Advanced settings → enable Developer mode\n3. Plugins → + → Add custom MCP server → name TokenSpark, paste the URL\n4. Choose the authentication your workspace allows (OAuth / none); this tool never writes your key\n5. After saving, type @ TokenSpark in a chat and call tokenspark_chat once\n\nIf you have no public MCP service yet, run it locally:\n  TOKENSPARK_API_KEY=<你的 Key> npx tokenspark-connect chatgpt-serve --port 8788\n  cloudflared tunnel --url http://127.0.0.1:8788\nThen paste the tunnel https URL plus /mcp?token=... into ChatGPT.\n\nBoundary: this tool only writes fields and instructions. It does not modify the ChatGPT client and never reports a health check as a ChatGPT connection.\n',
   })
 });
 

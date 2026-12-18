@@ -48,13 +48,31 @@ async function main() {
     output(backup ? await manager.restore(backup) : await manager.restoreLatest(argument('client')));
     return;
   }
+  if (command === 'chatgpt-serve') {
+    // ChatGPT 只认公网 HTTPS 的 MCP Server：本进程把 TokenSpark 包成本地 MCP，再用隧道暴露。
+    const port = Number(argument('port', '8788'));
+    const server = require('./core/mcp/http-server.cjs').createServer({
+      baseUrl: apiBaseUrl, apiKey, defaultModel: argument('model', 'glm-5.3-flash')
+    });
+    server.listen(port, '127.0.0.1', () => {
+      output({
+        ok: true,
+        localUrl: `http://127.0.0.1:${port}/mcp?token=${server.connectorToken}`,
+        healthUrl: `http://127.0.0.1:${port}/health`,
+        connectorPath: `/mcp?token=${server.connectorToken}`,
+        tunnelCommand: `cloudflared tunnel --url http://127.0.0.1:${port}`,
+        note: '把隧道给出的 https 域名 + /mcp?token=... 填进 ChatGPT 的 Add custom MCP server。令牌是本进程随机生成，不含你自己的 API Key。'
+      });
+    });
+    return;
+  }
   if (command === 'diagnostics') {
     const target = argument('output', path.join(os.tmpdir(), `tokenspark-diagnostics-${Date.now()}.json`));
     manager.exportDiagnostics(target, { node: process.version, platform: process.platform, clients: manager.scan(), logs: logger.recent() });
     output({ ok: true, target });
     return;
   }
-  throw new Error(`未知命令：${command}。支持 scan / preview / apply / restore / backups / verify / doctor / diagnostics`);
+  throw new Error(`未知命令：${command}。支持 scan / preview / apply / restore / backups / verify / doctor / diagnostics / chatgpt-serve`);
 }
 
 main().catch((error) => {

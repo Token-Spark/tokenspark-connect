@@ -119,14 +119,12 @@ test('诊断导出与日志不包含 Key 或完整配置', (t) => {
 
 test('多文件写入中途失败会回滚已写文件并保留失败清单', async (t) => {
   const { manager, env } = fixture(t);
-  const { workbuddyPath } = require('./helpers');
-  const original = '{"mcpServers":{"other":{"command":"keep"}}}\n';
-  write(workbuddyPath(env), original);
-  const plan = manager.preview('workbuddy', { apiKey: KEY });
-  const bridgePath = path.join(env.TOKENSPARK_CONNECT_HOME, 'bin', 'tokenspark-mcp-stdio.cjs');
+  // ChatGPT 会写两个文件（参考 JSON + 使用说明），第二个文件失败时第一个必须被回滚掉。
+  const { reference, guide } = manager.adapter('chatgpt').paths(env);
+  const plan = manager.preview('chatgpt', {});
   const rename = fs.renameSync;
   fs.renameSync = function (source, target) {
-    if (target === workbuddyPath(env)) {
+    if (target === guide) {
       const error = new Error('injected rename failure');
       error.code = 'EINJECTED';
       throw error;
@@ -134,12 +132,25 @@ test('多文件写入中途失败会回滚已写文件并保留失败清单', as
     return rename.call(fs, source, target);
   };
   t.after(() => { fs.renameSync = rename; });
-  await assert.rejects(manager.apply(plan.id, { consent: true }), (error) => error.code === 'APPLY_ROLLED_BACK');
-  assert.equal(fs.readFileSync(workbuddyPath(env), 'utf8'), original);
-  assert.equal(fs.existsSync(bridgePath), false);
+  await assert.rejects(manager.apply(plan.id, { consent: false }), (error) => error.code === 'APPLY_ROLLED_BACK');
+  assert.equal(fs.existsSync(reference), false, '第一个文件必须回滚删除');
+  assert.equal(fs.existsSync(guide), false);
   const manifests = fs.readdirSync(path.join(env.TOKENSPARK_CONNECT_HOME, 'backups'));
   assert.equal(manifests.length, 1);
   const manifest = JSON.parse(fs.readFileSync(path.join(env.TOKENSPARK_CONNECT_HOME, 'backups', manifests[0], 'manifest.json'), 'utf8'));
   assert.equal(manifest.status, 'failed');
-  assert.equal(manager.listBackups('workbuddy').length, 0);
+  assert.equal(manager.listBackups('chatgpt').length, 0);
+});
+
+test('WorkBuddy 一键写入后可整文件还原', async (t) => {
+  const { manager, env } = fixture(t);
+  const { workbuddyPath } = require('./helpers');
+  const original = `${JSON.stringify({ models: [{ id: 'keep-me', vendor: 'Other', url: 'https://other.example/v1/chat/completions', apiKey: 'k' }] }, null, 2)}\n`;
+  write(workbuddyPath(env), original);
+  const plan = manager.preview('workbuddy', { apiKey: KEY, model: 'glm-5.3-flash' });
+  await manager.apply(plan.id, { consent: true });
+  assert.notEqual(fs.readFileSync(workbuddyPath(env), 'utf8'), original);
+  assert.equal(manager.listBackups('workbuddy').length, 1);
+  await manager.restoreLatest('workbuddy');
+  assert.equal(fs.readFileSync(workbuddyPath(env), 'utf8'), original, '还原必须回到接入前的字节内容');
 });

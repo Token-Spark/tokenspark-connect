@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, safeStorage, shell, IpcMainInvokeEvent } from 'electron';
+import { app, BrowserWindow, clipboard, ipcMain, safeStorage, shell, IpcMainInvokeEvent } from 'electron';
 import path from 'node:path';
 import fs from 'node:fs';
 
@@ -130,8 +130,8 @@ function registerIpc() {
       key: { ...status, masked: maskKeyOf(key) },
       clients: manager.scan(),
       limits: {
-        chatgpt: 'guided_mcp_only',
-        workbuddy: 'mcp_stdio_bridge'
+        chatgpt: 'mcp_required',
+        workbuddy: 'config_write'
       }
     };
   });
@@ -171,6 +171,13 @@ function registerIpc() {
     manager.setLocale(requested);
     logger.info('locale.set', { locale: requested });
     return { locale: manager.locale };
+  });
+  handle('guide:chatgpt', () => manager.chatgptGuide());
+  handle('clipboard:write', (_event, payload) => {
+    const text = payload && typeof payload.text === 'string' ? payload.text : '';
+    if (!text || text.length > 8192) throw new Error('INVALID_TEXT::clipboard text 0..8192');
+    clipboard.writeText(text);
+    return { ok: true, length: text.length };
   });
   handle('clients:scan', (_event, payload) => manager.scan({ health: payload?.health || null }));
   handle('config:preview', async (_event, payload) => {

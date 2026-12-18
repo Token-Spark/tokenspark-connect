@@ -24,6 +24,11 @@ function workbuddyHome(env = process.env, platform = process.platform) {
   return env.WORKBUDDY_HOME || path.join(homeDir(env, platform), '.workbuddy');
 }
 
+/** CodeBuddy / 旧版 WorkBuddy 的自定义模型目录，只用于检测与提示，不主动写入。 */
+function codebuddyHome(env = process.env, platform = process.platform) {
+  return env.CODEBUDDY_HOME || path.join(homeDir(env, platform), '.codebuddy');
+}
+
 function chatGptCandidates(env = process.env, platform = process.platform) {
   const home = homeDir(env, platform);
   if (platform === 'darwin') {
@@ -53,6 +58,6 @@ function normalizeBaseUrl(value, { stripV1 = false } = {}) {
 }
 
 module.exports = {
-  homeDir, resolveStateHome, claudeSettingsPath, codexHome, workbuddyHome,
+  homeDir, resolveStateHome, claudeSettingsPath, codexHome, workbuddyHome, codebuddyHome,
   chatGptCandidates, normalizeBaseUrl
 };

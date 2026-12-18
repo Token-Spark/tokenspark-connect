@@ -2,7 +2,7 @@
 
 面向科研用户的 Windows / macOS 可视化接入工具：把 `https://tokenspark.uno/v1` 配置到本机智能体，先检测和预览，再备份、写入、验证；所有改动可还原。
 
-**当前版本：0.1.2。不是“支持一切客户端”的壳：Claude Code 与 Codex 直接写 API 配置；WorkBuddy 只写已验证的 MCP stdio 配置；ChatGPT 只生成 MCP Connector 引导，不修改客户端。**
+**当前版本：0.1.3。不是“支持一切客户端”的壳：Claude Code 与 Codex 直接写 API 配置；WorkBuddy 只写已验证的 MCP stdio 配置；ChatGPT 只生成 MCP Connector 引导，不修改客户端。**
 
 ## 1. 简洁 GUI 与真实截图
 

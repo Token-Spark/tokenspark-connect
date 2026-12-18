@@ -12,6 +12,7 @@ function fixture(t, commands = ['claude', 'codex', 'workbuddy']) {
     CLAUDE_CONFIG_DIR: path.join(root, '.claude'),
     CODEX_HOME: path.join(root, '.codex'),
     WORKBUDDY_HOME: path.join(root, '.workbuddy'),
+    CODEBUDDY_HOME: path.join(root, '.codebuddy'),
     LOCALAPPDATA: path.join(root, 'LocalAppData')
   };
   const manager = new ConfigManager({
@@ -27,6 +28,7 @@ function write(file, content, mode = 0o600) {
 }
 function claudePath(env) { return path.join(env.CLAUDE_CONFIG_DIR, 'settings.json'); }
 function codexPath(env) { return path.join(env.CODEX_HOME, 'config.toml'); }
-function workbuddyPath(env) { return path.join(env.WORKBUDDY_HOME, 'mcp.json'); }
+function workbuddyPath(env) { return path.join(env.WORKBUDDY_HOME, 'models.json'); }
+function workbuddyLegacyPath(env) { return path.join(env.CODEBUDDY_HOME, 'models.json'); }
 const KEY = 'sk-test-super-secret-1234567890';
-module.exports = { fixture, write, claudePath, codexPath, workbuddyPath, KEY };
+module.exports = { fixture, write, claudePath, codexPath, workbuddyPath, workbuddyLegacyPath, KEY };

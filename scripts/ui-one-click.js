@@ -125,34 +125,51 @@ async function main() {
   assertions.push({ step: 'diagnostics', toast: await evaluate(`document.getElementById('toast').textContent`), keyAbsentFromToast: await evaluate(`!document.getElementById('toast').textContent.includes(${JSON.stringify(key)})`) });
   await screenshot('05_还原入口与诊断导出.png');
 
-  /* 06 ChatGPT 引导与 WorkBuddy 边界 */
+  /* 06 ChatGPT：只能 MCP，一键部分是「生成字段 + 复制」 */
   await click('[data-connect-for="chatgpt"]');
-  await waitFor(`document.querySelector('[data-client="chatgpt"] .guide-panel')`, 'ChatGPT 卡内引导');
+  await waitFor(`document.querySelector('[data-client="chatgpt"] .guide-panel .guide-fields')`, 'ChatGPT 卡内 MCP 字段');
+  await waitFor(`document.getElementById('toast').textContent.includes('已复制')`, '复制到剪贴板');
   assertions.push({
-    step: 'guide',
-    chatGptGuide: await evaluate(`document.querySelector('[data-client="chatgpt"] .guide-copy').textContent`),
-    workBuddyCapability: await evaluate(`document.querySelector('[data-client="workbuddy"] .capability').textContent`),
-    chatGptPill: await evaluate(`document.querySelector('[data-pill-for="chatgpt"]').textContent`)
+    step: 'chatgpt_mcp',
+    chatgptBadge: await evaluate(`document.querySelector('[data-mode-for="chatgpt"]').textContent`),
+    workbuddyBadge: await evaluate(`document.querySelector('[data-mode-for="workbuddy"]').textContent`),
+    chatgptFields: await evaluate(`Array.from(document.querySelectorAll('[data-client="chatgpt"] .guide-row')).map((n) => n.innerText.replace(/\\s+/g, ' ').trim())`),
+    chatgptBoundary: await evaluate(`document.querySelector('[data-client="chatgpt"] .guide-notice').textContent`),
+    chatgptPill: await evaluate(`document.querySelector('[data-pill-for="chatgpt"]').textContent`),
+    chatgptNotConnected: await evaluate(`!document.querySelector('[data-pill-for="chatgpt"]').textContent.includes('已接入')`),
+    keyAbsentFromPanel: await evaluate(`!document.querySelector('[data-client="chatgpt"]').innerText.includes(${JSON.stringify(key)})`)
   });
-  await screenshot('06_ChatGPT引导_WorkBuddy边界.png');
+  await screenshot('06_ChatGPT_需MCP_生成并复制.png');
 
-  /* 07 英文首屏（未接入） */
+  /* 07 WorkBuddy：同一套一键写入，写完只到「待重启」 */
+  await click('[data-connect-for="workbuddy"]');
+  await waitFor(`document.querySelector('[data-pill-for="workbuddy"]').textContent.includes('需重启')`, 'WorkBuddy 一键写入完成', 90000);
+  assertions.push({
+    step: 'workbuddy_one_click',
+    workbuddyBadge: await evaluate(`document.querySelector('[data-mode-for="workbuddy"]').textContent`),
+    workbuddyPill: await evaluate(`document.querySelector('[data-pill-for="workbuddy"]').textContent`),
+    workbuddyRestore: await evaluate(`Boolean(document.querySelector('[data-restore-for="workbuddy"]'))`),
+    workbuddyWarnings: await evaluate(`Array.from(document.querySelectorAll('[data-warnings-for="workbuddy"] li')).map((n) => n.textContent.slice(0, 80))`)
+  });
+  await screenshot('07_WorkBuddy_一键写入_待重启.png');
+
+  /* 08 英文首屏（未接入） */
   await click('[data-locale="en"]');
   await waitFor(`document.documentElement.lang === 'en'`, '切到英文');
   await evaluate(`window.tokenspark.clearKey()`);
   await send('Page.reload', { ignoreCache: true });
   await waitFor(`window.tokenspark && document.querySelectorAll('[data-client]').length === 4 && document.documentElement.lang === 'en'`, '英文首屏');
-  assertions.push({ step: 'english_first', heading: await evaluate(`document.querySelector('.brand-copy h1').textContent`), pills: await evaluate(`Array.from(document.querySelectorAll('[data-pill-for]')).map((n) => n.textContent)`), localeStored: await evaluate(`document.body.dataset.locale`) });
-  await screenshot('07_英文首屏_未接入.png');
+  assertions.push({ step: 'english_first', heading: await evaluate(`document.querySelector('.brand-copy h1').textContent`), pills: await evaluate(`Array.from(document.querySelectorAll('[data-pill-for]')).map((n) => n.textContent)`), badges: await evaluate(`Array.from(document.querySelectorAll('[data-mode-for]')).map((n) => n.textContent)`), localeStored: await evaluate(`document.body.dataset.locale`) });
+  await screenshot('08_英文首屏_未接入.png');
 
-  /* 08 英文已接入态（Codex 真实写入并验证） */
+  /* 09 英文已接入态（Codex 真实写入并验证） */
   await setKey(key);
   await click('#connect-key');
   await waitFor(`!document.getElementById('key-connected').classList.contains('hidden')`, '英文界面 Key 验证');
   await click('[data-connect-for="codex"]');
   await waitFor(`document.querySelector('[data-pill-for="codex"]').textContent.includes('Connected')`, 'Codex 接入并验证', 90000);
   assertions.push({ step: 'english_connected', codexPill: await evaluate(`document.querySelector('[data-pill-for="codex"]').textContent`), status: await evaluate(`document.getElementById('status-entry-text').textContent`) });
-  await screenshot('08_英文已接入态.png');
+  await screenshot('09_英文已接入态.png');
 
   const ok = problems.length === 0 && assertions.every((item) => item.fullKeyInDom !== true && item.keyAbsentFromDiff !== false && item.keyAbsentFromToast !== false);
   const result = { ok, problems, assertions };

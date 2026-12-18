@@ -8,6 +8,8 @@ contextBridge.exposeInMainWorld('tokenspark', Object.freeze({
   keyStatus: () => invoke('key:status'),
   clearKey: () => invoke('key:clear'),
   setLocale: (locale: string) => invoke('locale:set', { locale }),
+  chatgptGuide: () => invoke('guide:chatgpt'),
+  copyText: (text: string) => invoke('clipboard:write', { text }),
   scan: (options?: { health?: unknown }) => invoke('clients:scan', options || {}),
   preview: (clientId: string, options: { model?: string; authMode?: string; mcpUrl?: string }) => invoke('config:preview', { clientId, ...options }),
   apply: (planId: string, options?: { consent?: boolean }) => invoke('config:apply', { planId, ...(options || {}) }),

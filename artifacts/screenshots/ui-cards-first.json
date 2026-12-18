@@ -1,0 +1,108 @@
+{
+  "ok": true,
+  "stage": "first",
+  "problems": [],
+  "assertions": [
+    {
+      "step": "badges",
+      "badges": [
+        [
+          "claude-code",
+          "一键写入"
+        ],
+        [
+          "codex",
+          "一键写入"
+        ],
+        [
+          "chatgpt",
+          "需 MCP"
+        ],
+        [
+          "workbuddy",
+          "一键写入"
+        ]
+      ],
+      "pills": [
+        [
+          "claude-code",
+          "未安装"
+        ],
+        [
+          "codex",
+          "未安装"
+        ],
+        [
+          "chatgpt",
+          "待接入"
+        ],
+        [
+          "workbuddy",
+          "未安装"
+        ]
+      ],
+      "chatgptButton": "生成并复制 MCP 配置",
+      "workbuddyButtonDisabled": true
+    },
+    {
+      "screenshot": "01_四卡能力徽标.png",
+      "width": 900,
+      "height": 640,
+      "scrollWidth": 900,
+      "scrollHeight": 640,
+      "noHorizontalOverflow": true,
+      "truncated": []
+    },
+    {
+      "step": "chatgpt_panel",
+      "rows": [
+        "名称 TokenSpark",
+        "Server URL https://mcp.tokenspark.uno/mcp 复制",
+        "传输方式 streamable-http",
+        "认证 无认证或 OAuth（以 ChatGPT 工作区允许的方式为准；本工具不写入 Key）"
+      ],
+      "steps": 5,
+      "boundary": "ChatGPT 没有「自定义 API 地址」这一项，不能直接连中转 API；唯一入口是自定义 MCP 连接器，所以这一步必须你在网页里点一次。",
+      "limits": [
+        "ChatGPT 没有自定义 base_url / API 端点这一项；连接器地址必须是公网 HTTP",
+        "连接器功能受 ChatGPT 套餐、地区、工作区管理员和 OpenAI 审核政策限制。",
+        "此操作不修改 ChatGPT 客户端，也不能改变其默认模型 API。"
+      ],
+      "toast": "已复制 Server URL：https://mcp.tokenspark.uno/mcp。接下来在 ChatGPT 网页里 Add custom MCP server。",
+      "pillAfter": "待验证"
+    },
+    {
+      "screenshot": "02_ChatGPT_需MCP_生成并复制.png",
+      "width": 900,
+      "height": 1002,
+      "scrollWidth": 900,
+      "scrollHeight": 1002,
+      "noHorizontalOverflow": true,
+      "truncated": []
+    },
+    {
+      "step": "english_badges",
+      "badges": [
+        "One-click write",
+        "One-click write",
+        "Needs MCP",
+        "One-click write"
+      ],
+      "capabilities": [
+        "Official config · Auto backup",
+        "Responses API · Auto backup",
+        "No base_url · MCP connector only",
+        "Writes models.json · undoable"
+      ]
+    },
+    {
+      "screenshot": "03_英文能力徽标.png",
+      "width": 900,
+      "height": 640,
+      "scrollWidth": 900,
+      "scrollHeight": 640,
+      "noHorizontalOverflow": true,
+      "truncated": []
+    }
+  ]
+}

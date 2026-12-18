@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { Bridge, parseSseBlock, responseMessages, validateEndpoint } = require('../core/mcp/stdio-bridge.cjs');
-const { validateMcpUrl } = require('../core/adapters/workbuddy');
+const { validateMcpUrl } = require('../core/mcp/url');
 
 test('MCP SSE 多行 data 与 DONE 解析', () => {
   assert.deepEqual(parseSseBlock('event: message\ndata: {"jsonrpc":\ndata: "2.0"}\n\n'), ['{"jsonrpc":\n"2.0"}']);
@@ -21,7 +21,10 @@ test('MCP 只允许 HTTPS 或本机 HTTP', () => {
   assert.equal(validateEndpoint('https://mcp.tokenspark.uno/mcp').protocol, 'https:');
   assert.equal(validateEndpoint('http://127.0.0.1:3000/mcp').protocol, 'http:');
   assert.throws(() => validateEndpoint('http://example.com/mcp'), /HTTPS/);
-  assert.throws(() => validateMcpUrl('file:///tmp/mcp'), /MCP 地址无效|HTTPS/);
+  assert.throws(() => validateMcpUrl('file:///tmp/mcp'), (error) => error.code === 'INVALID_MCP_URL');
+  assert.throws(() => validateMcpUrl('not a url'), (error) => error.code === 'INVALID_MCP_URL');
+  assert.equal(validateMcpUrl('http://127.0.0.1:8788/mcp'), 'http://127.0.0.1:8788/mcp');
+  assert.equal(validateMcpUrl('https://abc.trycloudflare.com/mcp?token=x'), 'https://abc.trycloudflare.com/mcp?token=x');
 });
 
 test('MCP 请求头从环境语义取 Key，支持 session 与协议版本', async (t) => {

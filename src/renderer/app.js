@@ -22,6 +22,8 @@ const state = {
   activeClient: null,
   guideClient: null,
   guideGenerated: false,
+  guide: null,
+  models: null,
   diffs: {},
   errors: {},
   toastSpec: null,
@@ -91,6 +93,8 @@ function makeButton(labelKey, className, handler, options = {}) {
 
 function pillSpec(client) {
   if (client.id === 'chatgpt' && client.state === 'not_installed') return ['pill.guided', 'info'];
+  // WorkBuddy 写盘后仍需重启才生效，单独一个文案，别让它看起来和「已接入」一样。
+  if (client.id === 'workbuddy' && client.state === 'tokenspark_pending') return ['pill.writtenRestart', 'info'];
   const map = {
     not_installed: ['pill.not_installed', 'neutral'],
     installed_unconfigured: ['pill.installed_unconfigured', 'neutral'],
@@ -152,14 +156,121 @@ function stagePanel(client) {
   return wrapper;
 }
 
+/** 能力徽标：一键写入 / 需 MCP。两张卡的能力差异必须一眼看出来，不靠文案互相暗示。 */
+function modeSpec(client) {
+  if (client.capability === 'mcp_only') return ['badge.mcp', 'mcp'];
+  if (client.capability === 'config_write') return ['badge.write', 'write'];
+  return ['badge.write', 'write'];
+}
+
+function fieldRow(labelKey, value, extra) {
+  const row = document.createElement('div');
+  row.className = 'guide-row';
+  const label = document.createElement('span');
+  label.className = 'guide-label';
+  label.textContent = t(labelKey);
+  const content = document.createElement('span');
+  content.className = 'guide-value';
+  content.textContent = value;
+  row.append(label, content);
+  if (extra) row.append(extra);
+  return row;
+}
+
+function copyButton(textKey, value, attr) {
+  return makeButton(textKey, 'text-button', async (event) => {
+    const button = event.currentTarget;
+    try {
+      await api.copyText(value);
+      button.textContent = t('action.copied');
+      setTimeout(() => { button.textContent = t(textKey); }, 2200);
+      toast({ key: 'toast.copied' });
+    } catch (error) { toast(errorText(error), true); }
+  }, { attr });
+}
+
+/** ChatGPT 面板：只给「能一键完成的那部分」——字段、复制、公网暴露步骤，并写明做不到什么。 */
+function chatgptPanel() {
+  const guide = state.guide;
+  const panel = document.createElement('div');
+  panel.className = 'guide-panel mcp';
+  if (!guide) {
+    const pending = document.createElement('p');
+    pending.className = 'guide-copy';
+    pending.textContent = t('guide.chatgpt.pending');
+    panel.append(pending);
+    return panel;
+  }
+  const notice = document.createElement('p');
+  notice.className = 'guide-notice';
+  notice.textContent = t('guide.chatgpt.boundary');
+  panel.append(notice);
+
+  const fields = document.createElement('div');
+  fields.className = 'guide-fields';
+  fields.append(
+    fieldRow('guide.field.name', guide.name),
+    fieldRow('guide.field.url', guide.serverUrl, copyButton('action.copy', guide.serverUrl, { 'data-copy': 'server-url' })),
+    fieldRow('guide.field.transport', guide.transport),
+    fieldRow('guide.field.auth', guide.authentication)
+  );
+  panel.append(fields);
+
+  const steps = document.createElement('ol');
+  steps.className = 'guide-steps';
+  for (const step of guide.steps) {
+    const item = document.createElement('li');
+    item.textContent = step;
+    steps.append(item);
+  }
+  panel.append(steps);
+
+  const local = document.createElement('details');
+  local.className = 'guide-extra';
+  const summary = document.createElement('summary');
+  summary.textContent = t('guide.chatgpt.tunnelTitle');
+  const serve = document.createElement('code');
+  serve.textContent = guide.localServeCommand;
+  const tunnel = document.createElement('code');
+  tunnel.textContent = guide.tunnelCommand;
+  const localCopy = copyButton('action.copy', `${guide.localServeCommand}\n${guide.tunnelCommand}`, { 'data-copy': 'tunnel' });
+  local.append(summary, serve, tunnel, localCopy);
+  panel.append(local);
+
+  const limitsWrap = document.createElement('details');
+  limitsWrap.className = 'guide-extra guide-limits-wrap';
+  const limitsSummary = document.createElement('summary');
+  limitsSummary.textContent = t('guide.limitsTitle');
+  limitsWrap.append(limitsSummary);
+  const limits = document.createElement('ul');
+  limits.className = 'guide-limits';
+  for (const limit of guide.limits) {
+    const item = document.createElement('li');
+    item.textContent = limit;
+    limits.append(item);
+  }
+  limitsWrap.append(limits);
+  panel.append(limitsWrap);
+
+  panel.append(makeButton('action.copyAll', 'text-button', async (event) => {
+    const button = event.currentTarget;
+    try {
+      await api.copyText(guide.guideText);
+      button.textContent = t('action.copied');
+      setTimeout(() => { button.textContent = t('action.copyAll'); }, 2200);
+      toast({ key: 'toast.copied' });
+    } catch (error) { toast(errorText(error), true); }
+  }, { attr: { 'data-copy-all': 'chatgpt' } }));
+  return panel;
+}
+
 function guidePanel(client) {
+  if (client.id === 'chatgpt') return chatgptPanel();
   const panel = document.createElement('div');
   panel.className = 'guide-panel';
   const copy = document.createElement('p');
   copy.className = 'guide-copy';
-  copy.textContent = state.guideGenerated
-    ? t('guide.generated')
-    : `${t('guide.step1')} → ${t('guide.step2')} → ${t('guide.step3')}`;
+  copy.textContent = state.guideGenerated ? t('guide.generated') : t('guide.pending');
   panel.append(copy);
   return panel;
 }
@@ -215,7 +326,37 @@ function renderClients() {
     description.className = 'card-description';
     description.textContent = t(`clients.${client.id}.description`);
 
-    card.append(head, description);
+    const bottom = document.createElement('div');
+    bottom.className = 'card-bottom';
+    const capability = document.createElement('div');
+    capability.className = 'capability';
+    const [badgeKey, badgeKind] = modeSpec(client);
+    const badge = document.createElement('span');
+    badge.className = `mode-badge ${badgeKind}`;
+    badge.setAttribute('data-mode-for', client.id);
+    badge.textContent = t(badgeKey);
+    const capabilityText = document.createElement('span');
+    capabilityText.className = 'capability-text';
+    capabilityText.textContent = t(`clients.${client.id}.capability`);
+    capability.append(badge, capabilityText);
+
+    if (Array.isArray(client.warnings) && client.warnings.length) {
+      const notice = document.createElement('details');
+      notice.className = 'card-warnings';
+      notice.setAttribute('data-warnings-for', client.id);
+      const summary = document.createElement('summary');
+      summary.textContent = t('card.notice', { count: client.warnings.length });
+      const list = document.createElement('ul');
+      for (const warning of client.warnings) {
+        const item = document.createElement('li');
+        item.textContent = warning;
+        list.append(item);
+      }
+      notice.append(summary, list);
+      card.append(head, description, bottom, notice);
+    } else {
+      card.append(head, description, bottom);
+    }
 
     if (state.guideClient === client.id) card.append(guidePanel(client));
     if (state.activeClient === client.id && state.busy) card.append(stagePanel(client));
@@ -224,11 +365,6 @@ function renderClients() {
     }
     if (state.errors[client.id]) card.append(errorNote(client));
 
-    const bottom = document.createElement('div');
-    bottom.className = 'card-bottom';
-    const capability = document.createElement('span');
-    capability.className = 'capability';
-    capability.textContent = t(`clients.${client.id}.capability`);
     const actions = document.createElement('div');
     actions.className = 'card-actions';
 
@@ -239,10 +375,10 @@ function renderClients() {
     }
 
     let labelKey = 'action.connect';
-    if (client.id === 'chatgpt') labelKey = 'action.guide';
+    if (client.id === 'chatgpt') labelKey = 'action.copyMcp';
     else if (client.state === 'connected' || client.state === 'tokenspark_pending') labelKey = 'action.reconfigure';
-    else if (!client.installed) labelKey = 'action.notInstalled';
 
+    // ChatGPT 的按钮不进写入流程（它没有可写的配置文件），只做「生成 + 复制」。
     const disabled = state.busy || (client.id !== 'chatgpt' && !client.installed);
     actions.append(makeButton(labelKey, 'primary small', () => {
       if (client.id === 'chatgpt') generateGuide(client); else connect(client);
@@ -291,7 +427,8 @@ async function connect(client) {
   setStage('backup');
   await holdStage();
   try {
-    const plan = await api.preview(client.id, { model: client.id === 'codex' ? 'glm-5.3-flash' : '', authMode: 'inline' });
+    const writesModel = client.id === 'codex' || client.id === 'workbuddy';
+    const plan = await api.preview(client.id, { model: writesModel ? 'glm-5.3-flash' : '', authMode: 'inline' });
     state.diffs[client.id] = plan.files.map((file) => `${file.path}\n${file.diff}`).join('\n\n');
     await api.apply(plan.id, { consent: true });
     await holdStage();
@@ -324,6 +461,10 @@ async function connect(client) {
   }
 }
 
+/**
+ * ChatGPT：一次点击 = 生成字段 + 写说明文件 + 复制到剪贴板 + 展开面板。
+ * 不做假的「已接入」：它没有可写的配置文件，接入只能由用户在网页里完成。
+ */
 async function generateGuide(client) {
   if (state.busy) return;
   state.busy = true;
@@ -331,12 +472,19 @@ async function generateGuide(client) {
   delete state.errors[client.id];
   setStage('write');
   try {
+    const guide = await api.chatgptGuide();
     const plan = await api.preview(client.id, {});
-    await api.apply(plan.id, { consent: true });
+    await api.apply(plan.id, { consent: false });
+    state.guide = guide;
     state.clients = await api.scan({ health: state.health });
     state.guideClient = client.id;
     state.guideGenerated = true;
-    toast({ key: 'toast.guideGenerated' });
+    try {
+      await api.copyText(guide.clipboard);
+      toast({ key: 'toast.guideCopied', vars: { url: guide.serverUrl } });
+    } catch {
+      toast({ key: 'toast.guideGenerated' });
+    }
   } catch (error) {
     state.errors[client.id] = errorText(error);
     toast(errorText(error), true);
@@ -357,7 +505,7 @@ async function restore(client) {
     state.clients = await api.scan({ health: state.health });
     delete state.diffs[client.id];
     delete state.errors[client.id];
-    if (state.guideClient === client.id) state.guideClient = null;
+    if (state.guideClient === client.id) { state.guideClient = null; state.guide = null; state.guideGenerated = false; }
     toast({ key: 'toast.restored', vars: { name: client.name } });
   } catch (error) {
     state.errors[client.id] = errorText(error);

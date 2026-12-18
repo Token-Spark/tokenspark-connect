@@ -74,6 +74,14 @@ class ConfigManager {
     });
   }
 
+  /** ChatGPT 只有 MCP 一条路：这里生成“能一键复制的那部分”，不写任何 ChatGPT 文件。 */
+  chatgptGuide() {
+    return this.adapter('chatgpt').guide({
+      mcpUrl: this.context.mcpUrl,
+      apiBaseUrl: this.context.apiBaseUrl
+    });
+  }
+
   preview(clientId, options = {}) {
     const adapter = this.adapter(clientId);
     const detected = adapter.detect({ health: null });

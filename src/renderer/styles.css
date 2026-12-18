@@ -102,9 +102,14 @@ h1 { margin: 0 0 3px; font-size: 16px; line-height: 1.2; letter-spacing: -.2px; 
 .status-pill.good { background: #e7f2ea; color: #256b3f; }
 .status-pill.bad { background: #fbeaea; color: #9b2c25; }
 .card-description { margin: 7px 0 0 36px; color: var(--text-soft); font-size: 12px; line-height: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.card-bottom { margin-top: auto; padding-left: 36px; display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; }
-.capability { color: var(--text-soft); font-size: 10px; line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.card-actions { display: flex; align-items: center; gap: 12px; flex: 0 0 auto; }
+.card-bottom { margin-top: auto; padding-left: 36px; display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
+.capability { display: flex; align-items: center; gap: 7px; min-width: 0; color: var(--text-soft); font-size: 10px; line-height: 16px; }
+.capability-text { min-width: 0; overflow-wrap: anywhere; }
+/* 能力徽标：绿=一键写入，琥珀=需 MCP。两张卡一眼可区分。 */
+.mode-badge { flex: 0 0 auto; border-radius: 4px; padding: 1px 6px; font-size: 10px; line-height: 14px; font-weight: 600; letter-spacing: .01em; }
+.mode-badge.write { background: #e7f2ea; color: #256b3f; }
+.mode-badge.mcp { background: #fbf0dc; color: #7a5210; }
+.card-actions { display: flex; align-items: center; justify-content: flex-end; gap: 12px; }
 .card-actions .text-button { font-size: 11px; }
 .diff-link { margin: 6px 0 0 36px; }
 .diff-link summary { color: var(--text-soft); font-size: 11px; cursor: pointer; list-style: none; }
@@ -130,9 +135,30 @@ h1 { margin: 0 0 3px; font-size: 16px; line-height: 1.2; letter-spacing: -.2px; 
 
 /* ---- guide ---- */
 .guide-panel { margin-top: 8px; padding-left: 36px; }
+.guide-notice { margin: 6px 0 0; padding: 7px 9px; border-radius: 6px; background: #fbf0dc; color: #7a5210; font-size: 11px; line-height: 16px; }
+.guide-fields { margin-top: 7px; display: grid; gap: 3px; }
+.guide-row { display: flex; align-items: center; gap: 8px; font-size: 11px; line-height: 17px; }
+.guide-label { flex: 0 0 76px; color: var(--text-soft); }
+.guide-value { flex: 1 1 auto; min-width: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; overflow-wrap: anywhere; }
+.guide-steps { margin: 7px 0 0; padding-left: 16px; display: grid; gap: 2px; color: var(--text-soft); font-size: 11px; line-height: 16px; }
+.guide-extra { margin-top: 7px; font-size: 11px; line-height: 16px; }
+.guide-extra summary { cursor: pointer; color: var(--text-soft); list-style: none; }
+.guide-extra summary::-webkit-details-marker { display: none; }
+.guide-extra summary::before { content: "› "; }
+.guide-extra[open] summary::before { content: "⌄ "; }
+.guide-extra code { display: block; margin-top: 4px; padding: 5px 7px; border-radius: 5px; background: #f5f5f5; font-size: 10px; line-height: 15px; overflow-wrap: anywhere; }
+.guide-limits { margin: 7px 0 0; padding-left: 16px; display: grid; gap: 2px; color: var(--text-soft); font-size: 10px; line-height: 15px; }
+.guide-panel .text-button { margin-top: 7px; }
 .guide-copy { margin: 0; color: var(--text-soft); font-size: 11px; line-height: 16px; }
 .guide-generated { margin: 7px 0 0 36px; display: flex; align-items: center; gap: 12px; }
 .guide-generated p { margin: 0; color: var(--text-soft); font-size: 11px; line-height: 16px; }
+
+.card-warnings { margin: 6px 0 0 36px; font-size: 10px; line-height: 15px; color: var(--text-soft); }
+.card-warnings summary { cursor: pointer; list-style: none; color: #7a5210; }
+.card-warnings summary::-webkit-details-marker { display: none; }
+.card-warnings summary::before { content: "› "; }
+.card-warnings[open] summary::before { content: "⌄ "; }
+.card-warnings ul { margin: 3px 0 0; padding-left: 14px; display: grid; gap: 2px; }
 
 /* ---- error note ---- */
 .card-error { margin-top: 9px; margin-left: 36px; background: #fbeaea; border-radius: 8px; padding: 8px 10px; display: flex; align-items: center; gap: 10px; }

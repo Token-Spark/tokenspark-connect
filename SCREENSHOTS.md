@@ -1,3 +1,13 @@
+## 0.1.3（当前）
+
+| 截图 | 内容 |
+| --- | --- |
+| `artifacts/screenshots/01_四卡能力徽标.png` | 四张卡：Claude Code / Codex / WorkBuddy 为「一键写入」，ChatGPT 为「需 MCP」 |
+| `artifacts/screenshots/02_ChatGPT_需MCP_生成并复制.png` | 点一次 ChatGPT 按钮 → 字段 + 复制到剪贴板 + 5 步操作 + 限制说明（整页高度拍摄） |
+| `artifacts/screenshots/03_英文能力徽标.png` | 英文界面下同一套徽标 |
+
+说明：这三张在无 Key 状态下拍摄（不伪造健康检查结论）；0.1.2 的带 Key 截图保留在 `artifacts/screenshots/0.1.2/`。
+
 # TokenSpark Connect 0.1.2 真实操作截图
 
 截图时间：2026-12-18。来源：Linux x64 云机实际启动的 Electron 45.8.2（`dist/` + Electron 运行时），Xvfb 显示，900×640 内容窗口。以下 PNG 均为 `Page.captureScreenshot` 截取的真实渲染结果，不是设计工具合成图。中文 6 张 + 英文 2 张。
