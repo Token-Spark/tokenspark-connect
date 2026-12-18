@@ -2,15 +2,16 @@
 
 面向科研用户的 Windows / macOS 可视化接入工具：把 `https://tokenspark.uno/v1` 配置到本机智能体，先检测和预览，再备份、写入、验证；所有改动可还原。
 
-**当前版本：0.1.3。不是“支持一切客户端”的壳：Claude Code 与 Codex 直接写 API 配置；WorkBuddy 只写已验证的 MCP stdio 配置；ChatGPT 只生成 MCP Connector 引导，不修改客户端。**
+**当前版本：0.1.3。不是“支持一切客户端”的壳：Claude Code、Codex、WorkBuddy 都走同一套“备份 → 写入 → 健康检查 → 可还原”一键流程；ChatGPT 没有可写的配置项，只在卡片里标「需 MCP」，一次点击生成并复制连接器字段。**
 
 ## 1. 简洁 GUI 与真实截图
 
 默认内容窗口为 900×640，首屏用 2×2 卡片显示 Claude Code、Codex、ChatGPT 和 WorkBuddy。验证 Key 后点击卡片主按钮，配置确认、脱敏 diff、应用与还原均在原卡片内完成，不弹多层配置窗口。
 
-- Claude Code / Codex：「一键接入」→ 卡内确认 → 自动备份与写入 → 真实 `/v1/models` 验证。
-- ChatGPT：「查看接入步骤」→ 生成参考文件，仍须手工添加 MCP Connector，不伪装成自动接入。
-- WorkBuddy：卡片固定标注「MCP 接入 · Provider 待验证」。
+- Claude Code / Codex / WorkBuddy：「一键接入」→ 自动备份 → 写入 → 真实 `/v1/models` 健康检查 → 失败可整文件还原。
+- WorkBuddy 只到「已写入 · 需重启」：要完全退出（含托盘）再启动，模型才进下拉列表，工具读不到它的运行时状态，所以不显示成「已接入」。
+- ChatGPT：卡片标注「需 MCP」，点一次就生成并复制 Server URL / 传输方式 / 认证方式与 5 步操作；不改 ChatGPT 任何文件，也不假装能一键接入。
+- 每张卡底部有能力徽标：`一键写入`（Claude Code / Codex / WorkBuddy）与 `需 MCP`（ChatGPT）。
 - 底部提供备份位置、诊断导出和日志入口；诊断与预览不显示完整 Key。
 
 真实 Electron 截图位于 `artifacts/screenshots/`，图注见 `SCREENSHOTS.md`。截图由 `scripts/ui-one-click.js` 在 Linux 打包应用上实际点击并截取，不是设计稿。
@@ -33,8 +34,8 @@
 |---|---|---|---|---|
 | Claude Code | 已实现 | 已实现 | TokenSpark `/v1/models` 成功后才标“已接入可用” | 写入官方 `settings.json`；清理冲突 env 可在备份恢复 |
 | Codex | 已实现 | 已实现 | 同上 | 支持 TOML 内联 Key 或环境变量；`auth.json` 只读守卫，不覆盖现有 OpenAI 登录 |
-| WorkBuddy | 已实现 | MCP 已实现 | 配置后只标“待验证”，需远端 MCP 与客户端实测 | 自定义 Provider 未验证，适配器明确拒绝写入；桥接需要 Node 20+ |
-| ChatGPT 桌面 | 已实现 | 仅生成引导 | 永不因 API 健康检查成功而标“已接入” | 不改 base_url、不改客户端；MCP Connector 受套餐/地区/管理员策略限制 |
+| WorkBuddy | 已实现 | 已实现（写 `models.json`） | 只到「已写入 · 需重启」；即使 API 健康检查通过也不标“已接入” | 写官方本地 `models.json`（Key 明文，官方存储方式）；改完需完全退出重启；模型 ID 必须在 TokenSpark 可用列表里 |
+| ChatGPT | 已实现（网页版恒可用） | **不做**，只生成 + 复制 | 永不因 API 健康检查成功而标“已接入” | ChatGPT 没有 base_url / API 端点设置项，唯一入口是自定义 MCP 连接器，且需公网 HTTPS |
 
 ## 4. 实际配置路径与字段
 
@@ -81,25 +82,35 @@ experimental_bearer_token = "<TokenSpark API Key>"
 
 ### WorkBuddy
 
-路径：`$WORKBUDDY_HOME/mcp.json`，未设置时为 `~/.workbuddy/mcp.json`。保留其他 `mcpServers`，新增：
+路径：`$WORKBUDDY_HOME/models.json`，未设置时为 `~/.workbuddy/models.json`（Windows `%USERPROFILE%\.workbuddy\models.json`，macOS/Linux `~/.workbuddy/models.json`）。按 `id` 合并，保留其他模型与未知顶层字段，UTF-8 无 BOM，坏 JSON 直接拒绝、不覆盖：
 
 ```json
 {
-  "mcpServers": {
-    "tokenspark": {
-      "command": "node",
-      "args": ["~/.tokenspark/connect/bin/tokenspark-mcp-stdio.cjs", "https://mcp.tokenspark.uno/mcp"],
-      "env": { "TOKENSPARK_API_KEY": "<TokenSpark API Key>" }
+  "models": [
+    {
+      "id": "glm-5.3-flash",
+      "name": "TokenSpark · glm-5.3-flash",
+      "vendor": "TokenSpark",
+      "url": "https://tokenspark.uno/v1/chat/completions",
+      "apiKey": "<TokenSpark API Key>",
+      "maxInputTokens": 128000,
+      "maxOutputTokens": 8192,
+      "supportsToolCall": true,
+      "supportsImages": false
     }
-  }
+  ]
 }
 ```
 
-实际 `args[0]` 是生成的绝对路径。桥接器实现 JSON-RPC stdio ↔ MCP Streamable HTTP POST，支持 JSON/SSE 响应、session 和 protocol version 头；**不支持 legacy SSE-only 服务或 GET 主动推送**。默认 MCP 地址只是产品配置默认值，服务端可用性未验收；CLI 可通过 `--mcp-url` 指定其他地址。
+房间里的 `availableModels` 若存在，会自动补入本模型 id。旧目录 `~/.codebuddy/models.json`（`$CODEBUDDY_HOME`）只做兼容检测，并被提示，不修改。依据：WorkBuddy 官方《模型配置》（配置只存本地 `workbuddy/models.json`）+ 腾讯云 CodeBuddy《models.json 配置指南》（字段语义）+ 社区实测（路径与重启要求），详见 `VERIFICATION.md` §9。
 
-### ChatGPT 桌面
+`core/mcp/stdio-bridge.cjs` 仍保留，用于「只支持 stdio 的其它 MCP 客户端」，不再是 WorkBuddy 的主路径。
 
-只在 `~/.tokenspark/connect/exports/chatgpt/` 生成参考 JSON 和中文说明。参考文件**不是 ChatGPT 官方导入格式**，不含真实 Key。远程 MCP 必须是公网 HTTPS，不能填 `127.0.0.1`；仍需在 ChatGPT 支持的连接器入口手工添加并实测。
+### ChatGPT
+
+卡片按钮是「生成并复制 MCP 配置」：一次点击把 Server URL、传输方式（streamable-http）、认证方式与 5 步操作拼好并写进剪贴板，同时在 `~/.tokenspark/connect/exports/chatgpt/` 留一份参考 JSON 与说明（不含真实 Key，也不是 OpenAI 官方导入格式）。ChatGPT 没有自定义 base_url / API 端点设置项，远程 MCP 必须是公网 HTTPS，不能填 `127.0.0.1`。
+
+兜底：`npx tokenspark-connect chatgpt-serve` 在本机起一个 MCP 服务（随机 connector token，Key 不进公网），再用 `cloudflared tunnel --url http://127.0.0.1:8788` 拿到 https 域名，把 `https://<隧道域名>/mcp?token=...` 填进 ChatGPT。
 
 ## 5. 开发、运行与测试
 
@@ -180,13 +191,14 @@ npm run pack -- --publish never
 - POSIX 下新写配置、备份、诊断均设为 0600，目录 0700；拒绝目标符号链接。
 - Windows 的 Node `chmod` 不提供 POSIX ACL 语义；文件放在当前用户配置目录并继承 NTFS ACL。企业部署如有更严格隔离要求，应额外验收 ACL。
 - 备份可能含原配置中的凭据，需像密钥一样保护；诊断包则不含完整配置和已知 Key。
-- 不安装本地代理、不劫持系统代理、不驻留后台服务。
+- 不安装本地代理、不劫持系统代理、不驻留后台服务。唯一的本地监听来自用户显式执行的 `chatgpt-serve`：只绑 `127.0.0.1`，要求随机 connector token（`/mcp?token=...`），上游 API Key 不出本机、不写进日志。
 
 ## 8. 目录结构
 
 ```text
 core/                    # 不依赖 Electron 的 Node 核心库
-  adapters/             # 四个客户端适配器 + WorkBuddy Provider 拒绝开关
+  adapters/             # 四个客户端适配器（workbuddy 写 models.json；chatgpt 只生成 MCP 字段）
+  mcp/                  # url.js（校验 MCP 地址）、http-server.cjs（本地 MCP 兜底）、stdio-bridge.cjs
   mcp/stdio-bridge.cjs  # 可执行的 MCP stdio 桥
   manager.js            # 两阶段计划、原子写入、备份还原、诊断
   health.js             # 真实健康检查与 dry-run
@@ -204,10 +216,10 @@ assets/                 # 双端图标
 
 ## 9. 已知限制
 
-1. WorkBuddy 自定义 Provider 是否支持仍未知，代码用 `UNVERIFIED_CAPABILITY` 明确拒绝，不提供绕过开关的可用实现。
-2. WorkBuddy/ChatGPT 的远端 MCP 服务尚未做 TokenSpark 服务端验收；MCP 配置写入不等于智能体已可用。
+1. WorkBuddy 的 `models.json` 字段来自官方 schema 与社区实测，**本轮没有 Windows 真机样本**（目标机器离线），「重启后模型出现在列表里」需人工确认一次。
+2. ChatGPT 只能通过 MCP 连接器接入，且连接器可用性受套餐、地区、工作区管理员与 OpenAI 审核政策限制；本工具无法自动往里添加连接器。
 3. ChatGPT 客户端安装路径采用保守候选；企业 MSIX/商店安装方式可能需扩展检测，但不会影响其他客户端。
-4. 已用有效 Key 验证 TokenSpark 三协议与写入配置后的等效协议请求；但未安装官方 Claude Code / Codex 二进制，不能称为官方客户端真机验收。
+4. 已在本机安装官方 `claude 2.1.352` 与 `codex-cli 0.179.0`，用应用真实写入的配置跑通极小请求（见 `VERIFICATION.md` §4）；WorkBuddy / ChatGPT 无对应真机。
 5. 云机只完成 Linux GUI 实际运行；Windows/macOS 分别完成目录包/zip 构建，但未在对应真机启动。
 6. 正式发布前仍需：双端真机验收、签名/公证、TokenSpark MCP 服务与 OAuth/鉴权方案验收，以及服务端 usage 元数据异常核查。
 
