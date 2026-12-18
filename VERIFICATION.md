@@ -284,5 +284,13 @@ curl -o /dev/null -w "%{http_code}" https://api.github.com/repos/octocat/Hello-W
 - **做不到的部分**：无法在 ChatGPT 里自动添加连接器（需要登录态 + 网页 UI），也无法让它使用 TokenSpark 作为默认模型 API。
 
 ### 9.3 能力差异在界面上是显式的
-- 每张卡底部有徽标：`一键写入`（Claude Code / Codex / WorkBuddy）与 `需 MCP`（ChatGPT），截图 `artifacts/screenshots/01_四卡能力徽标.png`、`02_ChatGPT_需MCP_生成并复制.png`、`03_英文能力徽标.png`。
-- 0.1.2 的真实 Key 截图保留在 `artifacts/screenshots/0.1.2/`（含 `已接入 · 验证通过`）。0.1.3 这轮没有复用 Key，因此没有重拍「已接入」态；WorkBuddy「已写入 · 需重启」的界面态由单测 `tests/detection.test.js`、`tests/manager.test.js` 覆盖，未截图。
+- 每张卡底部有徽标：`一键写入`（Claude Code / Codex / WorkBuddy）与 `需 MCP`（ChatGPT），截图 `artifacts/screenshots/01_四卡能力徽标.png`、`02_ChatGPT_需MCP_生成并复制.png`、`03_英文能力徽标.png`、`04_WorkBuddy_已写入_需重启.png`（由 `scripts/ui-cards.js` 通过 CDP 真实点击后截取，两阶段：first / written，结果写在同目录 `ui-cards-first.json`、`ui-cards-written.json`）。
+- 04 的现场是：隔离 HOME 预置一份含第三方模型的 `~/.workbuddy/models.json`，用 `cli.js apply --client workbuddy --yes` 写入（Key 用占位值 `sk-ui-placeholder-not-real`，仅存在于该临时目录），启动应用后卡片显示「已写入 · 需重启」+ 可展开警告 + 「还原」按钮，断言 `notClaimedConnected: true`（文案里不含"已接入"）。
+- 0.1.2 的真实 Key 截图保留在 `artifacts/screenshots/0.1.2/`（含 `已接入 · 验证通过`）；0.1.3 这轮不再复用 Key，所以没有重拍"已接入"态。
+
+### 9.4 截图过程中发现并修掉的真实界面缺陷
+1. **卡片长高后按钮点不到**：窗口固定 900×640，ChatGPT 面板展开后内容超出视口，被 `body{overflow:hidden}` 裁掉且滚不到 → 改成 `.client-grid` 内部滚动（`flex:1; min-height:0; overflow-y:auto`），底部状态栏与卡片按钮恒定可见。
+2. **卡片标题被压成半行**：卡片是 flex 列，内容超高时子元素被压缩（`card-description` 高度只剩 5px）→ `.client-card > * { flex: 0 0 auto; }`，长高交给网格滚动。
+3. **警告与徽标行贴死**：`.card-warnings` 只给 6px 上边距、`.card-bottom` 无上留白 → 补 `padding-top: 8px` 与 `margin-bottom: 2px`。
+4. **英文能力文案被截断**：`.capability-text` 原先 `nowrap + ellipsis`，英文 `No base_url · MCP connector only` 只剩 55px → 改 `overflow-wrap: anywhere` 并精简文案，徽标行与按钮行拆成上下两段。
+5. **截图里 toast 压住卡片按钮**：`position: fixed` 的复制提示在整页高度拍摄时会落到页底 → 截图脚本等它 6.5s 自动消失后再拍（复制文案仍由 JSON 断言记录）。

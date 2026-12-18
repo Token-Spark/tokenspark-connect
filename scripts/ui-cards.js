@@ -54,10 +54,13 @@ const TRUNCATION_PROBE = `(() => {
 })()`;
 async function screenshot(name, { full = false } = {}) {
   let layout = await evaluate(`({width:innerWidth,height:innerHeight,scrollWidth:document.documentElement.scrollWidth,scrollHeight:document.documentElement.scrollHeight})`);
-  if (full && layout.scrollHeight > layout.height) {
-    // 展开后的卡片比窗口高：把视口临时拉到整页高度再拍，整块内容一次进图（不改窗口默认尺寸）。
-    await send('Emulation.setDeviceMetricsOverride', { width: layout.width, height: layout.scrollHeight, deviceScaleFactor: 1, mobile: false });
-    await new Promise((resolve) => setTimeout(resolve, 240));
+  if (full) {
+    // 卡片网格是内部滚动的：把视口临时加高到「窗口高度 + 网格溢出量」，展开的面板一次进图（不改窗口默认尺寸）。
+    const deficit = await evaluate(`(() => { const g = document.querySelector('.client-grid'); return g ? Math.max(0, g.scrollHeight - g.clientHeight) : 0; })()`);
+    if (deficit > 0) {
+      await send('Emulation.setDeviceMetricsOverride', { width: layout.width, height: layout.height + deficit + 2, deviceScaleFactor: 1, mobile: false });
+      await new Promise((resolve) => setTimeout(resolve, 240));
+    }
   }
   const truncated = await evaluate(TRUNCATION_PROBE);
   const result = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false, fromSurface: true });
@@ -120,6 +123,8 @@ async function main() {
       toast: await evaluate(`document.getElementById('toast').textContent`),
       pillAfter: await evaluate(`document.querySelector('[data-pill-for="chatgpt"]').textContent`)
     });
+    // 复制提示 6.5s 后自动消失；等它消失再拍整页，避免固定定位的 toast 覆盖卡片底部按钮。
+    await waitFor(`document.getElementById('toast').classList.contains('hidden')`, '复制提示自动消失', 12000);
     await evaluate(`(() => { const node = document.querySelector('.guide-limits-wrap'); if (node) node.open = true; })()`);
     await screenshot('02_ChatGPT_需MCP_生成并复制.png', { full: true });
     await evaluate(`(() => { const node = document.querySelector('.guide-limits-wrap'); if (node) node.open = false; })()`);
@@ -137,6 +142,7 @@ async function main() {
     /* 04 WorkBuddy 已写入：只到「已写入 · 需重启」，并展示注意项 */
     await waitFor(`document.querySelector('[data-pill-for="workbuddy"]').textContent.includes('需重启')`, 'WorkBuddy 已写入状态');
     await evaluate(`(() => { const node = document.querySelector('[data-warnings-for="workbuddy"]'); if (node) node.open = true; })()`);
+    await new Promise((resolve) => setTimeout(resolve, 260));
     assertions.push({
       step: 'workbuddy_written',
       badge: await evaluate(`document.querySelector('[data-mode-for="workbuddy"]').textContent`),
@@ -145,7 +151,7 @@ async function main() {
       restore: await evaluate(`Boolean(document.querySelector('[data-restore-for="workbuddy"]'))`),
       notClaimedConnected: await evaluate(`!document.querySelector('[data-pill-for="workbuddy"]').textContent.includes('已接入')`)
     });
-    await screenshot('04_WorkBuddy_已写入_需重启.png');
+    await screenshot('04_WorkBuddy_已写入_需重启.png', { full: true });
   }
 
   const ok = problems.length === 0;

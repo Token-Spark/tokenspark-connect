@@ -5,8 +5,12 @@
 | `artifacts/screenshots/01_四卡能力徽标.png` | 四张卡：Claude Code / Codex / WorkBuddy 为「一键写入」，ChatGPT 为「需 MCP」 |
 | `artifacts/screenshots/02_ChatGPT_需MCP_生成并复制.png` | 点一次 ChatGPT 按钮 → 字段 + 复制到剪贴板 + 5 步操作 + 限制说明（整页高度拍摄） |
 | `artifacts/screenshots/03_英文能力徽标.png` | 英文界面下同一套徽标 |
+| `artifacts/screenshots/04_WorkBuddy_已写入_需重启.png` | WorkBuddy 一键写入后：`已写入 · 需重启` + 展开的注意项 + 还原/重新配置 |
 
-说明：这三张在无 Key 状态下拍摄（不伪造健康检查结论）；0.1.2 的带 Key 截图保留在 `artifacts/screenshots/0.1.2/`。
+说明：
+- 01–03 在无 Key 状态下拍摄，04 用隔离 HOME 里预置的第三方 `models.json` + 占位 Key（`sk-ui-placeholder-not-real`，只在临时目录里）写入后拍摄；都不伪造健康检查结论，也没有真实 Key 出现在画面里。
+- 拍摄脚本：`scripts/ui-cards.js`，两阶段 `TOKENSPARK_CARDS_STAGE=first|written`；断言结果在同目录 `ui-cards-first.json` / `ui-cards-written.json`。
+- 0.1.2 的 8 张带 Key 截图保留在 `artifacts/screenshots/0.1.2/`（含 `已接入 · 验证通过`），作为历史证据。
 
 # TokenSpark Connect 0.1.2 真实操作截图
 

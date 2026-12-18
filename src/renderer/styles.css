@@ -84,8 +84,11 @@ h1 { margin: 0 0 3px; font-size: 16px; line-height: 1.2; letter-spacing: -.2px; 
 .section-heading { height: 22px; display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 8px; }
 .section-heading h2 { margin: 0; font-size: 13px; line-height: 20px; font-weight: 600; }
 .section-heading .text-button { font-size: 11px; }
-.client-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(146px, auto); gap: 12px; align-content: start; }
+.client-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(146px, auto); gap: 12px; align-content: start; flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding-right: 2px; scrollbar-gutter: stable; }
+/* 卡片内展开面板（ChatGPT 步骤 / 改动 diff）可能比窗口高：让网格自己滚动，底部状态栏与卡片按钮永远可见。 */
 .client-card { min-width: 0; padding: 13px 15px 12px; display: flex; flex-direction: column; border-radius: 12px; background: var(--surface); }
+/* 卡片内容不许被压扁：展开警告/面板后卡片长高，由网格滚动承接，避免标题被裁成半行。 */
+.client-card > * { flex: 0 0 auto; }
 .client-card.active { background: #f7f9fe; }
 .card-head { display: flex; align-items: center; gap: 10px; min-height: 26px; }
 .client-icon { flex: 0 0 auto; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 8px; font-size: 10px; font-weight: 700; }
@@ -102,7 +105,7 @@ h1 { margin: 0 0 3px; font-size: 16px; line-height: 1.2; letter-spacing: -.2px; 
 .status-pill.good { background: #e7f2ea; color: #256b3f; }
 .status-pill.bad { background: #fbeaea; color: #9b2c25; }
 .card-description { margin: 7px 0 0 36px; color: var(--text-soft); font-size: 12px; line-height: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.card-bottom { margin-top: auto; padding-left: 36px; display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
+.card-bottom { margin-top: auto; padding: 8px 0 0 36px; display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
 .capability { display: flex; align-items: center; gap: 7px; min-width: 0; color: var(--text-soft); font-size: 10px; line-height: 16px; }
 .capability-text { min-width: 0; overflow-wrap: anywhere; }
 /* 能力徽标：绿=一键写入，琥珀=需 MCP。两张卡一眼可区分。 */
@@ -153,7 +156,7 @@ h1 { margin: 0 0 3px; font-size: 16px; line-height: 1.2; letter-spacing: -.2px; 
 .guide-generated { margin: 7px 0 0 36px; display: flex; align-items: center; gap: 12px; }
 .guide-generated p { margin: 0; color: var(--text-soft); font-size: 11px; line-height: 16px; }
 
-.card-warnings { margin: 6px 0 0 36px; font-size: 10px; line-height: 15px; color: var(--text-soft); }
+.card-warnings { margin: 6px 0 2px 36px; font-size: 10px; line-height: 15px; color: var(--text-soft); }
 .card-warnings summary { cursor: pointer; list-style: none; color: #7a5210; }
 .card-warnings summary::-webkit-details-marker { display: none; }
 .card-warnings summary::before { content: "› "; }
