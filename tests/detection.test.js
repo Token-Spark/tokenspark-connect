@@ -90,6 +90,30 @@ test('WorkBuddy：合并写入 models.json，保留其他模型，只到待验',
   assert.notEqual(healthy.state, STATES.CONNECTED);
 });
 
+test('WorkBuddy：Windows 真机顶层数组 schema 可检测并一键追加', async (t) => {
+  const { manager, env } = fixture(t);
+  const original = [{
+    id: 'claude-fable-5-2', name: 'claude-fable-5-2', vendor: 'Custom',
+    url: 'https://tokenspark.uno/v1', apiKey: 'old-key',
+    supportsReasoning: true, reasoning: { supportedEfforts: ['low', 'high'] }
+  }];
+  write(workbuddyPath(env), JSON.stringify(original, null, 2));
+  assert.equal(manager.scan().find((c) => c.id === 'workbuddy').state, STATES.PENDING);
+
+  const plan = manager.preview('workbuddy', { apiKey: KEY, model: 'glm-5.3-flash' });
+  await manager.apply(plan.id, { consent: true });
+  const config = JSON.parse(fs.readFileSync(workbuddyPath(env), 'utf8'));
+  assert.equal(Array.isArray(config), true, '顶层数组形态必须保留');
+  assert.equal(config.length, 2);
+  assert.equal(config[0].apiKey, 'old-key');
+  const added = config[1];
+  assert.equal(added.id, 'glm-5.3-flash');
+  assert.equal(added.url, 'https://tokenspark.uno/v1');
+  assert.equal(added.apiKey, KEY);
+  assert.deepEqual(added.reasoning, { supportedEfforts: ['low', 'high'] });
+  assert.equal(manager.scan().find((c) => c.id === 'workbuddy').state, STATES.PENDING);
+});
+
 test('WorkBuddy：没有 models.json 时以官方 schema 新建，坏 JSON 不覆盖', async (t) => {
   const { manager, env } = fixture(t);
   fs.mkdirSync(env.WORKBUDDY_HOME, { recursive: true });

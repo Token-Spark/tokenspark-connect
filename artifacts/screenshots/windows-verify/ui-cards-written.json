@@ -1,0 +1,27 @@
+{
+  "ok": true,
+  "stage": "written",
+  "problems": [],
+  "assertions": [
+    {
+      "step": "workbuddy_written",
+      "badge": "一键写入",
+      "pill": "已写入 · 需重启",
+      "warnings": [
+        "写入或修改 models.json 后要完全退出 WorkBuddy（含托盘图标退出）再启动，模型才会出现在下拉列表里。",
+        "API Key 将以明文保存在 C:\\Users\\workk\\.workbuddy\\models.json 的 models.json 里（这是 WorkBuddy 官方的本地存储"
+      ],
+      "restore": true,
+      "notClaimedConnected": true
+    },
+    {
+      "screenshot": "04_WorkBuddy_已写入_需重启.png",
+      "width": 903,
+      "height": 649,
+      "scrollWidth": 903,
+      "scrollHeight": 649,
+      "noHorizontalOverflow": true,
+      "truncated": []
+    }
+  ]
+}

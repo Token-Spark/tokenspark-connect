@@ -294,3 +294,28 @@ curl -o /dev/null -w "%{http_code}" https://api.github.com/repos/octocat/Hello-W
 3. **警告与徽标行贴死**：`.card-warnings` 只给 6px 上边距、`.card-bottom` 无上留白 → 补 `padding-top: 8px` 与 `margin-bottom: 2px`。
 4. **英文能力文案被截断**：`.capability-text` 原先 `nowrap + ellipsis`，英文 `No base_url · MCP connector only` 只剩 55px → 改 `overflow-wrap: anywhere` 并精简文案，徽标行与按钮行拆成上下两段。
 5. **截图里 toast 压住卡片按钮**：`position: fixed` 的复制提示在整页高度拍摄时会落到页底 → 截图脚本等它 6.5s 自动消失后再拍（复制文案仍由 JSON 断言记录）。
+
+## 10. Windows 11 真机验证（2026-12-19，0.1.3）
+
+环境：Microsoft Windows 11 专业版 10.0.26300；测试与 GUI 用 Node.js `v22.22.2`，NSIS 构建用系统 Node `v22.17.0`；npm `10.9.7`；Electron `45.8.2`；electron-builder `26.18.0`。测试 Key 只经 `TOKENSPARK_API_KEY` 环境变量传入进程，下面一律写作 `sk-••••…`。
+
+### 10.1 真机暴露并已修掉的三个问题
+
+1. **WorkBuddy 顶层数组 schema**：本机 `~/.workbuddy/models.json` 的顶层是数组（WorkBuddy GUI 自己写出的形态），条目的 `url` 写到 `/v1`，而不是文档示例的 `/v1/chat/completions`；旧适配器把顶层数组判为 `INVALID_JSON`，一键写入完全不可用。现两种形态都能读，写出时保持原形态；端点比较统一归到 `/v1`；数组形态沿用真机的 `supportsReasoning` / `useCustomProtocol` / `reasoning` 字段，避免新条目 GUI 不认。
+2. **Windows 权限断言**：`fs.statSync(...).mode & 0o777` 在 Windows 恒为 `0666`（438），旧测试两处断言 `0600`（384）失败。现仅在非 Windows 校验权限位（README §7 已记录该平台限制）；生产代码不变。
+3. **健康检查漏数模型**：响应体先截到 8192 字符再 `JSON.parse`，真机 `/v1/models` 约 27KB，`modelCount` 恒为 `null`。现解析完整响应，错误展示仍截断，避免把超长服务端错误塞进日志。
+
+### 10.2 验证结果
+
+- `npm test` **45/45 通过**（新增 2 个回归用例：Windows 数组 schema 一键追加、大目录响应模型计数）；`npm run typecheck` 通过；`npm run build` 输出 `Syntax OK: 34 JavaScript files`。
+- `cli.js verify`：真实 Key 返回 HTTP 200，`modelCount=14`，样例 `claude-fable-5-1 … glm-5.3`；模型 ID `glm-5.3-flash` 在可用列表中。
+- **WorkBuddy 一键写入真机通过**：在真实 `~/.workbuddy/models.json` 上执行 `apply --client workbuddy --model glm-5.3-flash --yes`。写入后顶层仍是数组，原有 2 个模型逐字段未变；新增条目 `vendor=TokenSpark`、`url=https://tokenspark.uno/v1`、Key 为本次测试 Key（明文，官方存储方式）、沿用真机推理字段。备份编号 `2026-12-18T16-31-31-349Z-4400b8cc`；另有独立副本留在本机临时目录。扫描状态为 `tokenspark_pending` /「已指向 TokenSpark，待验证」，详情显示「已写入模型：glm-5.3-flash」+「重启 WorkBuddy 后模型才会出现在列表里」，不冒充「已接入」。
+- **ChatGPT 可达路径验证通过**：一键只生成并复制连接器字段，导出 `~/.tokenspark/connect/exports/chatgpt/chatgpt-connector-reference.json` 与 `使用说明.txt`，不碰 ChatGPT 文件。本地 MCP 兜底服务 `chatgpt-serve` 实测 `/health` 200、无令牌请求 401、`initialize` 返回 `tokenspark-mcp`、`tools/list` 两个工具、`tokenspark_list_models` 返回 14 个 id、`tokenspark_chat` 用真实 Key 返回 `ok`。
+- **Windows GUI 真机通过**：Electron 45.8.2 开 CDP 端口，`scripts/ui-cards.js` 两阶段均 `ok: true`、`problems: []`。徽标为 Claude Code / Codex / WorkBuddy「一键写入」、ChatGPT「需 MCP」；ChatGPT 按钮「生成并复制 MCP 配置」，点击后字段、5 步操作与「已复制 Server URL」toast 均出现；WorkBuddy 卡显示「已写入 · 需重启」、有还原入口、`notClaimedConnected: true`。4 张 PNG 与 2 份断言 JSON 在 `artifacts/screenshots/windows-verify/`，无横向溢出、无文字截断。
+- **Windows 打包通过**：目录包 `release/win-unpacked/tokenspark-connect.exe` 实际启动，CDP 页面从 `app.asar` 加载成功；NSIS 安装包 `release-nsis/tokenspark-connect-0.1.3-win-x64.exe`（116 MB，SHA-256 `5d6cd6974a9b5eca578e71d92b22cf8b1ba93fafd87d01fee2b8d4065f8a1c0d`）构建成功，未签名。
+
+### 10.3 构建环境说明与仍需人工确认
+
+- 本机宿主环境带 `ELECTRON_RUN_AS_NODE=1` 与 `NODE_OPTIONS=--require ...node-language-shim.cjs`，直接跑 `npm start` / `npm run pack` 会分别「起不来 GUI」和卡在解包；验证时清掉这两个变量，并用 `ELECTRON_MIRROR` / `ELECTRON_BUILDER_BINARIES_MIRROR` 与 `--config.electronDist=node_modules/electron/dist` 指向已下载的 Electron。这是宿主环境限制，不是应用代码问题。
+- 仍需人工确认：完全退出 WorkBuddy（含托盘）再启动后，下拉列表出现 `TokenSpark · glm-5.3-flash`；ChatGPT 网页 `Add custom MCP server` 需登录态手工操作；公网 HTTPS 隧道未验证（本机无 `cloudflared`）。
+- 未对真实用户目录做还原操作；还原能力由自动化测试覆盖。原有 2 个模型的 Key 未被改动。

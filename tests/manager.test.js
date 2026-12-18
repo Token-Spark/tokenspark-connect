@@ -4,6 +4,12 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { fixture, write, claudePath, codexPath, KEY } = require('./helpers');
 
+// Windows 的 fs.chmod 不实现 POSIX 权限位（README §7 已记录），只在本机校验语义。
+function assertConfidentialMode(file, expected) {
+  if (process.platform === 'win32') return;
+  assert.equal(fs.statSync(file).mode & 0o777, expected);
+}
+
 test('预览 diff 脱敏；应用前备份，原子写入与 0600 权限', async (t) => {
   const { manager, env } = fixture(t);
   const original = '{"name":"keep-me","env":{"OTHER":"yes"}}\n';
@@ -20,13 +26,13 @@ test('预览 diff 脱敏；应用前备份，原子写入与 0600 权限', async
   assert.equal(config.env.ANTHROPIC_BASE_URL, 'https://tokenspark.uno');
   assert.equal(config.env.ANTHROPIC_AUTH_TOKEN, KEY);
   assert.equal(config.env.CLAUDE_CODE_USE_BEDROCK, '');
-  assert.equal(fs.statSync(claudePath(env)).mode & 0o777, 0o600);
+  assertConfidentialMode(claudePath(env), 0o600);
   const manifest = JSON.parse(fs.readFileSync(path.join(result.backupDir, 'manifest.json'), 'utf8'));
   assert.equal(manifest.status, 'applied');
   const backup = path.join(result.backupDir, manifest.entries[0].backupFile);
   assert.equal(fs.readFileSync(backup, 'utf8'), original);
-  assert.equal(fs.statSync(backup).mode & 0o777, 0o600);
-  assert.equal(fs.statSync(path.join(result.backupDir, 'manifest.json')).mode & 0o777, 0o600);
+  assertConfidentialMode(backup, 0o600);
+  assertConfidentialMode(path.join(result.backupDir, 'manifest.json'), 0o600);
 });
 
 test('外部改动拒写：不覆盖、不创建应用备份', async (t) => {
@@ -114,7 +120,7 @@ test('诊断导出与日志不包含 Key 或完整配置', (t) => {
   const content = fs.readFileSync(target, 'utf8');
   assert.equal(content.includes(KEY), false);
   assert.match(content, /已脱敏/);
-  assert.equal(fs.statSync(target).mode & 0o777, 0o600);
+  assertConfidentialMode(target, 0o600);
 });
 
 test('多文件写入中途失败会回滚已写文件并保留失败清单', async (t) => {

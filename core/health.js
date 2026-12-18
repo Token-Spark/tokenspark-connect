@@ -16,14 +16,14 @@ async function verifyHealth({ baseUrl, apiKey, fetchImpl = globalThis.fetch, tim
       signal: controller.signal,
       redirect: 'error'
     });
-    const body = (await response.text()).slice(0, 8192);
+    const body = await response.text();
     const elapsedMs = Date.now() - startedAt;
     if (response.status === 401 || response.status === 403) {
       return { ok: false, code: 'AUTH_FAILED', status: response.status, elapsedMs, message: 'TokenSpark 拒绝了 API Key（401/403）。请检查 Key 是否有效、是否有可用额度。' };
     }
     if (response.status === 404) return { ok: false, code: 'MODELS_NOT_FOUND', status: 404, elapsedMs, message: '服务可访问，但 /v1/models 不存在。请确认 Base URL 是否填写到 /v1。' };
     if (response.status === 429) return { ok: false, code: 'RATE_LIMITED', status: 429, elapsedMs, message: '请求被限流，暂时无法确认接入状态；这不等同于 Key 无效。' };
-    if (!response.ok) return { ok: false, code: 'HTTP_ERROR', status: response.status, elapsedMs, message: `健康检查返回 HTTP ${response.status}：${redactSecrets(body, [apiKey]).slice(0, 300)}` };
+    if (!response.ok) return { ok: false, code: 'HTTP_ERROR', status: response.status, elapsedMs, message: `健康检查返回 HTTP ${response.status}：${redactSecrets(body.slice(0, 8192), [apiKey]).slice(0, 300)}` };
     let modelCount = null;
     let modelSample = [];
     try {

@@ -36,6 +36,11 @@ function chatCompletionsUrl(apiBaseUrl) {
   return `${base}/chat/completions`;
 }
 
+/** 真实 WorkBuddy 会写 /v1，官方文档写 /v1/chat/completions；比较时都归到 /v1。 */
+function endpointKey(url) {
+  return normalizeBaseUrl(url).replace(/\/chat\/completions$/i, '');
+}
+
 /** 我们写进去的条目：vendor 固定为 TokenSpark，或 url 落在 tokenspark.uno 上。 */
 function isTokensparkEntry(entry) {
   if (!entry || typeof entry !== 'object') return false;
@@ -47,20 +52,31 @@ function isTokensparkEntry(entry) {
   } catch { return false; }
 }
 
-function readModels(filePath, { required = false } = {}) {
-  const snapshot = readSnapshot(filePath);
-  if (!snapshot.exists) return { snapshot, config: {} };
-  const parsed = parseJson(snapshot.content, filePath); // 坏 JSON 抛 INVALID_JSON，绝不覆盖
-  if (!parsed || Array.isArray(parsed) || typeof parsed !== 'object') {
-    throw new ConnectError('INVALID_JSON', `配置顶层必须是对象，未做任何修改：${filePath}`);
+/** Windows 真机样本与官方文档各有一种合法写法，读入时统一成 { models }，写出时还原原形态。 */
+function parseModelsConfig(content, source) {
+  const parsed = parseJson(content, source); // 坏 JSON 抛 INVALID_JSON，绝不覆盖
+  if (Array.isArray(parsed)) return { config: { models: parsed }, schema: 'array' };
+  if (!parsed || typeof parsed !== 'object') {
+    throw new ConnectError('INVALID_JSON', `配置顶层必须是对象或数组，未做任何修改：${source}`);
   }
   if (parsed.models !== undefined && !Array.isArray(parsed.models)) {
-    throw new ConnectError('INVALID_JSON', `models 必须是数组，未做任何修改：${filePath}`);
+    throw new ConnectError('INVALID_JSON', `models 必须是数组，未做任何修改：${source}`);
   }
-  if (required && !Array.isArray(parsed.models)) {
+  return { config: parsed, schema: 'object' };
+}
+
+function readModels(filePath, { required = false } = {}) {
+  const snapshot = readSnapshot(filePath);
+  if (!snapshot.exists) return { snapshot, config: {}, schema: 'object' };
+  const { config, schema } = parseModelsConfig(snapshot.content, filePath);
+  if (required && !Array.isArray(config.models)) {
     throw new ConnectError('INVALID_JSON', `缺少 models 数组：${filePath}`);
   }
-  return { snapshot, config: parsed };
+  return { snapshot, config, schema };
+}
+
+function serializeModels(config, schema) {
+  return schema === 'array' ? `${JSON.stringify(config.models || [], null, 2)}\n` : serializeJson(config);
 }
 
 class WorkBuddyAdapter {
@@ -90,10 +106,7 @@ class WorkBuddyAdapter {
         snapshot = readSnapshot(legacy);
         result.warnings.push(msg(this.locale, 'warn.workbuddy.legacy', { path: legacy }));
       }
-      const parsed = snapshot.exists ? parseJson(snapshot.content, source) : {};
-      if (!parsed || Array.isArray(parsed) || typeof parsed !== 'object') {
-        throw new ConnectError('INVALID_JSON', `配置顶层必须是对象：${source}`);
-      }
+      const parsed = snapshot.exists ? parseModelsConfig(snapshot.content, source).config : {};
       const models = Array.isArray(parsed.models) ? parsed.models : [];
       const ours = models.filter(isTokensparkEntry);
       const expected = chatCompletionsUrl(this.context.apiBaseUrl);
@@ -103,7 +116,9 @@ class WorkBuddyAdapter {
         result.state = STATES.ELSEWHERE;
         result.details.push(`已有 ${models.length} 个自定义模型，但没有任何一个指向 TokenSpark。`);
       } else {
-        const matching = ours.find((entry) => normalizeBaseUrl(entry.url) === normalizeBaseUrl(expected));
+        const matches = ours.filter((entry) => endpointKey(entry.url) === endpointKey(expected));
+        // 旧条目可能是 Custom vendor；优先报告我们写入的 TokenSpark 条目。
+        const matching = matches.find((entry) => typeof entry.vendor === 'string' && entry.vendor.trim().toLowerCase() === VENDOR.toLowerCase()) || matches[0];
         if (!matching) {
           result.state = STATES.ELSEWHERE;
           result.details.push(`TokenSpark 条目存在，但接口地址是 ${ours[0].url}，与当前的 ${expected} 不一致。`);
@@ -140,20 +155,26 @@ class WorkBuddyAdapter {
     if (!MODEL_ID_PATTERN.test(requested)) throw new ConnectError('INVALID_MODEL_ID', '模型 ID 只能包含字母、数字与 . _ : @ / -。');
     const { config } = this.paths();
     const endpoint = chatCompletionsUrl(this.context.apiBaseUrl);
-    const { snapshot, config: parsed } = readModels(config);
+    const { snapshot, config: parsed, schema } = readModels(config);
     const next = structuredClone(parsed);
     const models = Array.isArray(next.models) ? next.models : [];
+    const existing = models.find(isTokensparkEntry);
+    // 顶层数组是 WorkBuddy GUI 自己写的形态：沿用它的 base URL 与推理字段，避免新增条目GUI不认。
+    const url = schema === 'array' ? endpointKey(endpoint) : endpoint;
     const entry = {
       id: requested,
       name: `${VENDOR} · ${requested}`,
       vendor: VENDOR,
-      url: endpoint,
+      url,
       apiKey,
       maxInputTokens: 128000,
       maxOutputTokens: 8192,
       supportsToolCall: true,
       supportsImages: false
     };
+    for (const field of ['supportsReasoning', 'useCustomProtocol', 'reasoning']) {
+      if (existing && Object.hasOwn(existing, field)) entry[field] = structuredClone(existing[field]);
+    }
     const index = models.findIndex((item) => item && item.id === requested);
     if (index >= 0) models[index] = { ...models[index], ...entry };
     else models.push(entry);
@@ -162,7 +183,7 @@ class WorkBuddyAdapter {
       next.availableModels = [...next.availableModels, requested];
     }
     return {
-      changes: [{ path: config, before: snapshot, after: serializeJson(next), kind: 'json' }],
+      changes: [{ path: config, before: snapshot, after: serializeModels(next, schema), kind: 'json' }],
       warnings: [
         msg(this.locale, 'warn.workbuddy.keyInModels', { path: config }),
         msg(this.locale, 'detail.workbuddy.restart'),

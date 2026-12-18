@@ -15,6 +15,14 @@ test('健康检查：200 才成功，并提取模型数量', async () => {
   assert.deepEqual(result.modelSample, ['gpt-test', 'claude-test']);
 });
 
+test('健康检查：真实大目录响应也能数出模型数量', async () => {
+  const data = Array.from({ length: 300 }, (_, index) => ({ id: `model-${index}`, padding: 'x'.repeat(100) }));
+  const fetchImpl = async () => new Response(JSON.stringify({ data }), { status: 200 });
+  const result = await verifyHealth({ apiKey: KEY, baseUrl: 'https://tokenspark.uno/v1', fetchImpl });
+  assert.equal(result.ok, true);
+  assert.equal(result.modelCount, 300);
+});
+
 test('健康检查：401/403、404、429、500 均给出不同原因', async () => {
   for (const [status, code] of [[401, 'AUTH_FAILED'], [403, 'AUTH_FAILED'], [404, 'MODELS_NOT_FOUND'], [429, 'RATE_LIMITED'], [500, 'HTTP_ERROR']]) {
     const result = await verifyHealth({ apiKey: KEY, baseUrl: 'https://tokenspark.uno/v1', fetchImpl: async () => new Response('bad', { status }) });

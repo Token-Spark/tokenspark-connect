@@ -102,7 +102,7 @@ experimental_bearer_token = "<TokenSpark API Key>"
 }
 ```
 
-房间里的 `availableModels` 若存在，会自动补入本模型 id。旧目录 `~/.codebuddy/models.json`（`$CODEBUDDY_HOME`）只做兼容检测，并被提示，不修改。依据：WorkBuddy 官方《模型配置》（配置只存本地 `workbuddy/models.json`）+ 腾讯云 CodeBuddy《models.json 配置指南》（字段语义）+ 社区实测（路径与重启要求），详见 `VERIFICATION.md` §9。
+房间里的 `availableModels` 若存在，会自动补入本模型 id。旧目录 `~/.codebuddy/models.json`（`$CODEBUDDY_HOME`）只做兼容检测，并被提示，不修改。Windows 真机上 WorkBuddy GUI 自己写出的也可能是「顶层数组 + `url` 写到 `/v1`」，工具会识别并保持原形态（见 §9、§10）。依据：WorkBuddy 官方《模型配置》（配置只存本地 `workbuddy/models.json`）+ 腾讯云 CodeBuddy《models.json 配置指南》（字段语义）+ 社区实测（路径与重启要求），详见 `VERIFICATION.md` §9。
 
 `core/mcp/stdio-bridge.cjs` 仍保留，用于「只支持 stdio 的其它 MCP 客户端」，不再是 WorkBuddy 的主路径。
 
@@ -216,11 +216,11 @@ assets/                 # 双端图标
 
 ## 9. 已知限制
 
-1. WorkBuddy 的 `models.json` 字段来自官方 schema 与社区实测，**本轮没有 Windows 真机样本**（目标机器离线），「重启后模型出现在列表里」需人工确认一次。
+1. WorkBuddy 的 `models.json` 已在 Windows 11 真机验证：顶层数组与 `/v1` 端点也是合法形态，工具已兼容（见 §10）；「重启后模型出现在列表里」仍需人工确认一次。
 2. ChatGPT 只能通过 MCP 连接器接入，且连接器可用性受套餐、地区、工作区管理员与 OpenAI 审核政策限制；本工具无法自动往里添加连接器。
 3. ChatGPT 客户端安装路径采用保守候选；企业 MSIX/商店安装方式可能需扩展检测，但不会影响其他客户端。
-4. 已在本机安装官方 `claude 2.1.352` 与 `codex-cli 0.179.0`，用应用真实写入的配置跑通极小请求（见 `VERIFICATION.md` §4）；WorkBuddy / ChatGPT 无对应真机。
-5. 云机只完成 Linux GUI 实际运行；Windows/macOS 分别完成目录包/zip 构建，但未在对应真机启动。
+4. 云机已用 `claude 2.1.352` 与 `codex-cli 0.179.0` 跑通真实请求（见 `VERIFICATION.md` §4）；WorkBuddy 已在 Windows 11 真机完成一键写入与文件校验（见 §10），ChatGPT 连接器仍需网页手工添加。
+5. Linux 云机完成 GUI 运行；Windows 11 完成 GUI 真机点击、目录包与 NSIS 构建并启动过打包 exe；macOS 仅完成 zip 构建，未在真机启动。
 6. 正式发布前仍需：双端真机验收、签名/公证、TokenSpark MCP 服务与 OAuth/鉴权方案验收，以及服务端 usage 元数据异常核查。
 
 详细命令与结果见 [VERIFICATION.md](./VERIFICATION.md)。
