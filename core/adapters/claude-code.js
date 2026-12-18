@@ -5,6 +5,7 @@ const { STATES } = require('../constants');
 const { msg, normalizeLocale } = require('../i18n');
 const { publicError } = require('../errors');
 const { parseJson, serializeJson, defaultCommandExists, anyPathExists, baseResult } = require('./base');
+const { assertRespected, collectLedger } = require('../ownership');
 
 const CONFLICTING_ENV = ['ANTHROPIC_API_KEY', 'CLAUDE_CODE_USE_BEDROCK', 'CLAUDE_CODE_USE_VERTEX', 'CLAUDE_CODE_USE_FOUNDRY'];
 
@@ -63,9 +64,15 @@ class ClaudeCodeAdapter {
     next.env.ANTHROPIC_BASE_URL = normalizeBaseUrl(this.context.apiBaseUrl, { stripV1: true });
     next.env.ANTHROPIC_AUTH_TOKEN = apiKey;
     if (model && model.trim()) next.env.ANTHROPIC_MODEL = model.trim();
-    for (const key of CONFLICTING_ENV) next.env[key] = '';
+    // 冲突键直接删除而不是写空串：空串在部分客户端里仍被当作「已设置」，
+    // 会把请求继续导向 Bedrock / Vertex 等通道。原值记进账本，按归属还原时再放回去。
+    for (const key of CONFLICTING_ENV) delete next.env[key];
+    // 守卫：任何越出四类键的改动在这里就抛 OwnershipViolation，不会走到写盘。
+    assertRespected(this.id, config, next);
+    const ledger = collectLedger(this.id, config, next);
     return {
       changes: [{ path: settings, before: snapshot, after: serializeJson(next), kind: 'json' }],
+      ownership: { clientId: this.id, ledger },
       warnings: [
         msg(this.locale, 'warn.claude.consent'),
         msg(this.locale, 'warn.claude.conflict')

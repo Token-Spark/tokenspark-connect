@@ -15,7 +15,7 @@ const CATALOG = Object.freeze({
     'state.unverified_provider': '待真机验证',
 
     'warn.claude.consent': 'API Key 将写入 Claude Code 的 settings.json；POSIX 权限设为 0600；Windows 使用当前用户配置目录 ACL。应用内保存的副本使用系统钥匙串加密。',
-    'warn.claude.conflict': '已清空 ANTHROPIC_API_KEY 与 Bedrock / Vertex / Foundry 开关，避免请求被其他通道接管；原有值可在备份中恢复。',
+    'warn.claude.conflict': '将移除 ANTHROPIC_API_KEY 与 Bedrock / Vertex / Foundry 开关（不是置空），避免请求被其他通道接管；原值记入备份清单，可用「按归属还原」放回。',
     'warn.claude.missingToken': 'ANTHROPIC_BASE_URL 已指向 TokenSpark，但缺少 ANTHROPIC_AUTH_TOKEN。',
     'warn.codex.storeFile': 'cli_auth_credentials_store={store}：Codex 会使用文件保存凭据。本工具不自动迁移现有登录态。',
     'warn.codex.authExists': '检测到已有 auth.json：本工具只读检查，不覆盖 ChatGPT/OpenAI 登录态，还原时也不会删除它。',
@@ -71,7 +71,7 @@ const CATALOG = Object.freeze({
     'state.unverified_provider': 'Awaiting device verification',
 
     'warn.claude.consent': 'The API key will be written to Claude Code settings.json (0600 on POSIX; current-user ACL on Windows). The copy kept inside the app is encrypted with the system keychain.',
-    'warn.claude.conflict': 'ANTHROPIC_API_KEY and the Bedrock / Vertex / Foundry switches will be cleared so another channel cannot take over requests. Previous values remain in the backup.',
+    'warn.claude.conflict': 'ANTHROPIC_API_KEY and the Bedrock / Vertex / Foundry switches are removed (not blanked) so another channel cannot take over requests. Their previous values are recorded in the backup ledger and can be restored with ownership-scoped restore.',
     'warn.claude.missingToken': 'ANTHROPIC_BASE_URL already points to TokenSpark, but ANTHROPIC_AUTH_TOKEN is missing.',
     'warn.codex.storeFile': 'cli_auth_credentials_store={store}: Codex will keep credentials in a file. This tool does not migrate an existing login.',
     'warn.codex.authExists': 'Existing auth.json detected: it is only inspected, never overwritten, and not deleted on restore.',

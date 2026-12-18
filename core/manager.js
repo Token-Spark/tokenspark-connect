@@ -10,6 +10,8 @@ const { readSnapshot, atomicWrite, assertUnchanged, removeFile, sha256, ensurePa
 const { unifiedDiff } = require('./diff');
 const { redactSecrets, redactObject } = require('./redact');
 const { normalizeLocale, msg, stateLabels } = require('./i18n');
+const { planResidue, applyResidue } = require('./ownership');
+const { parseDocument, serializeDocument, normalizeDocumentRoot, denormalizeDocumentRoot } = require('./doc-io');
 const { resolveStateHome, DEFAULT_API_BASE_URL, DEFAULT_MCP_URL, PLAN_TTL_MS } = (() => {
   const paths = require('./paths');
   const constants = require('./constants');
@@ -96,6 +98,7 @@ class ConfigManager {
       id, clientId, createdAt: now, expiresAt: now + PLAN_TTL_MS,
       changes: built.changes,
       guardSnapshots: built.guardSnapshots || [],
+      ownership: built.ownership || null,
       requiresConsent: Boolean(built.requiresConsent),
       warnings: built.warnings || []
     };
@@ -167,6 +170,7 @@ class ConfigManager {
       if (change.before.exists) atomicWrite(backupFile, change.before.content, { mode: 0o600 });
       return {
         path: change.path,
+        kind: change.kind || 'json',
         existed: change.before.exists,
         backupFile: change.before.exists ? path.basename(backupFile) : null,
         beforeHash: change.before.hash,
@@ -175,7 +179,10 @@ class ConfigManager {
     });
     const manifest = {
       schema: 'tokenspark.backup/v1', id, clientId: plan.clientId, planId: plan.id,
-      createdAt: new Date(this.now()).toISOString(), status: 'pending', entries
+      createdAt: new Date(this.now()).toISOString(), status: 'pending', entries,
+      ownership: plan.ownership
+        ? { clientId: plan.ownership.clientId || plan.clientId, ...plan.ownership.ledger }
+        : null
     };
     const backup = { id, dir, manifest };
     this.writeManifest(manifest);
@@ -214,9 +221,17 @@ class ConfigManager {
     return backups.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   }
 
-  async restore(backupId) {
+  /**
+   * 还原。两种口径：
+   *  - 默认 mode='file'：整文件回到接入前，文件在接入后又被改过就拒绝（RESTORE_DRIFT）。
+   *  - mode='ownership'：只摘掉我们写进去的键、放回被我们清掉的用户原值，
+   *    用户在接入后的其它编辑全部保留。这是「想让客户端回到原样但不想丢自己配置」的路径。
+   */
+  async restore(backupId, { mode = 'file' } = {}) {
     const manifest = this.readManifest(backupId);
     if (manifest.status !== 'applied') throw new ConnectError('BACKUP_NOT_RESTORABLE', '该备份不是可还原的应用备份。');
+    if (mode === 'ownership') return this.restoreOwnership(manifest);
+    if (mode !== 'file') throw new ConnectError('INVALID_RESTORE_MODE', '还原方式只能是 file 或 ownership。');
     return this.withLock(manifest.clientId, async () => {
       for (const entry of manifest.entries) {
         const current = readSnapshot(entry.path);
@@ -235,6 +250,31 @@ class ConfigManager {
       this.writeManifest({ ...manifest, status: 'restored', restoredAt: new Date().toISOString() });
       this.logger.info('config.restored', { backupId, clientId: manifest.clientId });
       return { ok: true, backupId, clientId: manifest.clientId };
+    });
+  }
+
+  async restoreOwnership(manifest) {
+    if (!manifest.ownership) throw new ConnectError('NO_OWNERSHIP_LEDGER', '该备份没有归属记录，无法按归属还原；请用整文件还原。');
+    const tomlEntry = manifest.entries.find((entry) => (entry.kind || 'json') === 'toml');
+    if (tomlEntry) {
+      throw new ConnectError('OWNERSHIP_RESTORE_UNSUPPORTED', `按归属还原暂不支持 TOML 文件（会丢失注释）：${tomlEntry.path}。请改用整文件还原。`);
+    }
+    return this.withLock(manifest.clientId, async () => {
+      const results = [];
+      for (const entry of manifest.entries) {
+        const current = readSnapshot(entry.path);
+        if (!current.exists) { results.push({ path: entry.path, action: 'missing' }); continue; }
+        const raw = parseDocument(entry.kind || 'json', current.content, entry.path);
+        const { wrapped, value } = normalizeDocumentRoot(raw);
+        const ops = planResidue(manifest.clientId, manifest.ownership, value);
+        if (ops.length === 0) { results.push({ path: entry.path, action: 'unchanged', ops: [] }); continue; }
+        const next = denormalizeDocumentRoot(applyResidue(value, ops), wrapped);
+        atomicWrite(entry.path, serializeDocument(entry.kind || 'json', next), { mode: 0o600 });
+        results.push({ path: entry.path, action: 'rewritten', ops: ops.map((op) => `${op.op}:${op.rendered}`) });
+      }
+      this.writeManifest({ ...manifest, status: 'restored_ownership', restoredAt: new Date().toISOString() });
+      this.logger.info('config.restored_ownership', { backupId: manifest.id, clientId: manifest.clientId });
+      return { ok: true, backupId: manifest.id, clientId: manifest.clientId, mode: 'ownership', files: results };
     });
   }
 

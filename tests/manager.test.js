@@ -25,7 +25,8 @@ test('预览 diff 脱敏；应用前备份，原子写入与 0600 权限', async
   assert.equal(config.env.OTHER, 'yes');
   assert.equal(config.env.ANTHROPIC_BASE_URL, 'https://tokenspark.uno');
   assert.equal(config.env.ANTHROPIC_AUTH_TOKEN, KEY);
-  assert.equal(config.env.CLAUDE_CODE_USE_BEDROCK, '');
+  // 冲突键从「写空串」改为「删除」：空串在部分客户端里仍算已设置，会把请求继续导向 Bedrock。
+  assert.equal(Object.hasOwn(config.env, 'CLAUDE_CODE_USE_BEDROCK'), false);
   assertConfidentialMode(claudePath(env), 0o600);
   const manifest = JSON.parse(fs.readFileSync(path.join(result.backupDir, 'manifest.json'), 'utf8'));
   assert.equal(manifest.status, 'applied');

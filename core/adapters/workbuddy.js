@@ -25,6 +25,7 @@ const { STATES } = require('../constants');
 const { msg, normalizeLocale } = require('../i18n');
 const { ConnectError, publicError } = require('../errors');
 const { parseJson, serializeJson, defaultCommandExists, anyPathExists, baseResult } = require('./base');
+const { assertRespected, collectLedger } = require('../ownership');
 
 const DEFAULT_MODEL_ID = 'glm-5.3-flash';
 const MODEL_ID_PATTERN = /^[A-Za-z0-9._:@/-]{1,120}$/;
@@ -182,8 +183,12 @@ class WorkBuddyAdapter {
     if (Array.isArray(next.availableModels) && !next.availableModels.includes(requested)) {
       next.availableModels = [...next.availableModels, requested];
     }
+    // 守卫：models 数组里别人的条目必须逐字节保留，只准增改我们自己那条。
+    assertRespected(this.id, parsed, next);
+    const ledger = collectLedger(this.id, parsed, next);
     return {
       changes: [{ path: config, before: snapshot, after: serializeModels(next, schema), kind: 'json' }],
+      ownership: { clientId: this.id, ledger },
       warnings: [
         msg(this.locale, 'warn.workbuddy.keyInModels', { path: config }),
         msg(this.locale, 'detail.workbuddy.restart'),

@@ -6,6 +6,7 @@ const { STATES } = require('../constants');
 const { msg, normalizeLocale } = require('../i18n');
 const { ConnectError, publicError } = require('../errors');
 const { parseJson, defaultCommandExists, anyPathExists, baseResult } = require('./base');
+const { assertRespected, collectLedger } = require('../ownership');
 
 function parseToml(content, filePath) {
   if (!content.trim()) return {};
@@ -118,11 +119,15 @@ class CodexAdapter {
     const parsed = snapshot.exists ? parseToml(snapshot.content, config) : {};
     const auth = this.inspectAuth(parsed);
     const after = buildCodexToml(snapshot.content, { apiKey, model, authMode, apiBaseUrl: this.context.apiBaseUrl, locale: this.locale });
-    parseToml(after, config);
+    const parsedAfter = parseToml(after, config);
+    // 守卫：只准动 model_providers.tokenspark 与顶层四类键，别的 provider 段必须原样。
+    assertRespected(this.id, parsed, parsedAfter);
+    const ledger = collectLedger(this.id, parsed, parsedAfter);
     const warnings = [...auth.warnings];
     warnings.push(msg(this.locale, authMode === 'inline' ? 'warn.codex.inlineKey' : 'warn.codex.envKey'));
     return {
       changes: [{ path: config, before: snapshot, after, kind: 'toml' }],
+      ownership: { clientId: this.id, ledger },
       guardSnapshots: [auth.snapshot],
       warnings,
       requiresConsent: authMode === 'inline'
