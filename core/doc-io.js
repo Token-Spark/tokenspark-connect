@@ -8,6 +8,7 @@
  */
 const TOML = require('@iarna/toml');
 const { ConnectError } = require('./errors');
+const { setTopLevel, removeTopLevel, removeTable } = require('./toml-patch');
 
 function parseDocument(kind, content, filePath = '') {
   if (kind === 'toml') {
@@ -43,4 +44,42 @@ function denormalizeDocumentRoot(next, wrapped) {
   return Array.isArray(next.models) ? next.models : [];
 }
 
-module.exports = { parseDocument, serializeDocument, normalizeDocumentRoot, denormalizeDocumentRoot };
+function tomlLiteral(value) {
+  if (typeof value === 'string') return JSON.stringify(value);
+  if (typeof value === 'number' || typeof value === 'boolean') return String(value);
+  if (Array.isArray(value)) return `[${value.map(tomlLiteral).join(', ')}]`;
+  throw new ConnectError('OWNERSHIP_RESTORE_UNSUPPORTED', '不支持还原为 TOML 内联表，请改用整文件还原。');
+}
+
+/**
+ * TOML 的按归属还原走「按区域改写」，不整份重新序列化（否则注释全丢）：
+ *  - 顶层键：删掉或写回原值
+ *  - 我们那张表：整段删除
+ * 表内如果存在「写回原值」这种情形（说明用户原本就有同名表），先如实报不支持，
+ * 而不是猜着重写一张表。
+ */
+function applyResidueToTomlText(text, ops) {
+  let next = text;
+  const tableOps = ops.filter((op) => op.path.length > 1);
+  const unsupported = tableOps.filter((op) => op.op !== 'delete');
+  if (unsupported.length > 0) {
+    throw new ConnectError(
+      'OWNERSHIP_RESTORE_UNSUPPORTED',
+      `TOML 表内有需要写回原值的键（${unsupported.map((op) => op.rendered).join('、')}），请改用整文件还原。`
+    );
+  }
+  for (const op of ops) {
+    if (op.path.length !== 1) continue;
+    const key = op.path[0];
+    if (op.op === 'delete') next = removeTopLevel(next, key);
+    else next = setTopLevel(next, key, `${key} = ${tomlLiteral(op.value)}`);
+  }
+  const tables = new Set(tableOps.map((op) => `${op.path[0]}.${op.path[1]}`));
+  for (const table of tables) next = removeTable(next, table.split('.'));
+  return next;
+}
+
+module.exports = {
+  parseDocument, serializeDocument, normalizeDocumentRoot, denormalizeDocumentRoot,
+  tomlLiteral, applyResidueToTomlText
+};

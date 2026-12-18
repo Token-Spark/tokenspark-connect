@@ -11,7 +11,9 @@ const { unifiedDiff } = require('./diff');
 const { redactSecrets, redactObject } = require('./redact');
 const { normalizeLocale, msg, stateLabels } = require('./i18n');
 const { planResidue, applyResidue } = require('./ownership');
-const { parseDocument, serializeDocument, normalizeDocumentRoot, denormalizeDocumentRoot } = require('./doc-io');
+const {
+  parseDocument, serializeDocument, normalizeDocumentRoot, denormalizeDocumentRoot, applyResidueToTomlText
+} = require('./doc-io');
 const { resolveStateHome, DEFAULT_API_BASE_URL, DEFAULT_MCP_URL, PLAN_TTL_MS } = (() => {
   const paths = require('./paths');
   const constants = require('./constants');
@@ -255,10 +257,6 @@ class ConfigManager {
 
   async restoreOwnership(manifest) {
     if (!manifest.ownership) throw new ConnectError('NO_OWNERSHIP_LEDGER', '该备份没有归属记录，无法按归属还原；请用整文件还原。');
-    const tomlEntry = manifest.entries.find((entry) => (entry.kind || 'json') === 'toml');
-    if (tomlEntry) {
-      throw new ConnectError('OWNERSHIP_RESTORE_UNSUPPORTED', `按归属还原暂不支持 TOML 文件（会丢失注释）：${tomlEntry.path}。请改用整文件还原。`);
-    }
     return this.withLock(manifest.clientId, async () => {
       const results = [];
       for (const entry of manifest.entries) {
@@ -268,8 +266,10 @@ class ConfigManager {
         const { wrapped, value } = normalizeDocumentRoot(raw);
         const ops = planResidue(manifest.clientId, manifest.ownership, value);
         if (ops.length === 0) { results.push({ path: entry.path, action: 'unchanged', ops: [] }); continue; }
-        const next = denormalizeDocumentRoot(applyResidue(value, ops), wrapped);
-        atomicWrite(entry.path, serializeDocument(entry.kind || 'json', next), { mode: 0o600 });
+        const payload = (entry.kind || 'json') === 'toml'
+          ? applyResidueToTomlText(current.content, ops)
+          : serializeDocument(entry.kind || 'json', denormalizeDocumentRoot(applyResidue(value, ops), wrapped));
+        atomicWrite(entry.path, payload, { mode: 0o600 });
         results.push({ path: entry.path, action: 'rewritten', ops: ops.map((op) => `${op.op}:${op.rendered}`) });
       }
       this.writeManifest({ ...manifest, status: 'restored_ownership', restoredAt: new Date().toISOString() });

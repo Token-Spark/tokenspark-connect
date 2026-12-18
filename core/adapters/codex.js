@@ -15,40 +15,29 @@ function parseToml(content, filePath) {
   }
 }
 
-function replaceTopLevel(prefix, key, line) {
-  const expression = new RegExp(`^\\s*${key}\\s*=.*(?:\\n|$)`, 'gm');
-  const without = prefix.replace(expression, '');
-  return `${without.trimEnd()}${without.trim() ? '\n' : ''}${line}\n`;
-}
-
-function removeProviderSection(content) {
-  return content.replace(/(^|\n)[ \t]*\[model_providers(?:\.tokenspark|\."tokenspark")\][ \t]*\r?\n[\s\S]*?(?=\r?\n[ \t]*\[|$)/g, '\n');
-}
+const { setTopLevel, upsertTable } = require('../toml-patch');
 
 function buildCodexToml(before, { apiKey, model, authMode = 'inline', apiBaseUrl, locale = 'zh-CN' }) {
-  const firstSection = before.search(/^[ \t]*\[/m);
-  let prefix = firstSection >= 0 ? before.slice(0, firstSection) : before;
-  let sections = firstSection >= 0 ? before.slice(firstSection) : '';
-  prefix = replaceTopLevel(prefix, 'model_provider', 'model_provider = "tokenspark"');
-  if (model && model.trim()) prefix = replaceTopLevel(prefix, 'model', `model = ${JSON.stringify(model.trim())}`);
-  sections = removeProviderSection(sections).trimEnd();
+  // 按区域改写：顶层只换 model_provider / model 两行，我们自己那张表整段替换，
+  // 其余行（注释、别的 provider、用户的 mcp_servers）逐字保留。
+  let text = setTopLevel(before || '', 'model_provider', 'model_provider = "tokenspark"');
+  if (model && model.trim()) text = setTopLevel(text, 'model', `model = ${JSON.stringify(model.trim())}`);
   const credential = authMode === 'env'
     ? 'env_key = "TOKENSPARK_API_KEY"'
     : `experimental_bearer_token = ${JSON.stringify(apiKey)}`;
   const header = msg(locale, authMode === 'env' ? 'config.codex.headerEnv' : 'config.codex.header');
-  const provider = [
-    '[model_providers.tokenspark]',
+  const body = [
     header,
     'name = "TokenSpark"',
     `base_url = ${JSON.stringify(normalizeBaseUrl(apiBaseUrl))}`,
     'wire_api = "responses"',
     'supports_websockets = false',
     'requires_openai_auth = false',
-    `model_catalog_url = ${JSON.stringify(`${normalizeBaseUrl(apiBaseUrl)}/models`)}`,
-    credential,
-    ''
-  ].join('\n');
-  return `${prefix.trimEnd()}\n${sections ? `\n${sections}\n` : ''}\n${provider}`;
+    `model_catalog_url = ${JSON.stringify(normalizeBaseUrl(apiBaseUrl) + '/models')}`,
+    credential
+  ];
+  text = upsertTable(text, ['model_providers', 'tokenspark'], body);
+  return text.endsWith('\n') ? text : text + '\n';
 }
 
 class CodexAdapter {
