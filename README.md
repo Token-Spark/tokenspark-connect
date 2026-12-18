@@ -1,4 +1,4 @@
-# TokenSpark Connect
+# tokenspark-connect（TokenSpark Connect）
 
 面向科研用户的 Windows / macOS 可视化接入工具：把 `https://tokenspark.uno/v1` 配置到本机智能体，先检测和预览，再备份、写入、验证；所有改动可还原。
 

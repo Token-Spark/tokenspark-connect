@@ -1,7 +1,7 @@
 {
   "name": "tokenspark-connect",
   "version": "0.1.2",
-  "description": "TokenSpark 智能体接入助手：为科研用户一键配置 Claude Code、Codex、WorkBuddy，并引导 ChatGPT 接入。",
+  "description": "tokenspark-connect: 一键把 Claude Code、Codex、WorkBuddy、ChatGPT 接入 TokenSpark 中转 API。",
   "private": true,
   "type": "commonjs",
   "main": "dist/main.js",
@@ -34,8 +34,8 @@
     "node": ">=20.19.0"
   },
   "build": {
-    "appId": "uno.tokenspark.connect",
-    "productName": "TokenSpark Connect",
+    "appId": "com.tokenspark.connect",
+    "productName": "tokenspark-connect",
     "asar": true,
     "files": [
       "dist/**/*",
@@ -53,13 +53,13 @@
       "perMachine": false,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "TokenSpark 接入助手"
+      "shortcutName": "tokenspark-connect"
     },
     "win": {
       "target": [
         "nsis"
       ],
-      "artifactName": "TokenSpark-Connect-${version}-win-${arch}.${ext}",
+      "artifactName": "tokenspark-connect-${version}-win-${arch}.${ext}",
       "icon": "assets/icon.ico"
     },
     "mac": {
@@ -68,13 +68,13 @@
         "zip"
       ],
       "category": "public.app-category.developer-tools",
-      "artifactName": "TokenSpark-Connect-${version}-mac-${arch}.${ext}",
+      "artifactName": "tokenspark-connect-${version}-mac-${arch}.${ext}",
       "identity": null,
       "hardenedRuntime": false,
       "icon": "assets/icon.png"
     },
     "dmg": {
-      "title": "TokenSpark 接入助手 ${version}"
+      "title": "tokenspark-connect ${version}"
     },
     "linux": {
       "target": [],

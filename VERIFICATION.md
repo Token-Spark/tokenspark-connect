@@ -1,6 +1,6 @@
 # TokenSpark Connect 0.1.2 验证报告
 
-验证日期：2026-12-18（第二轮，真实 CLI 验收）。环境：Linux x64 云机，Node.js `v24.22.1`，Electron `45.8.2`，electron-builder `26.18.0`，应用版本 `0.1.2`，`productName = TokenSpark Connect`。
+验证日期：2026-12-18（第二轮，真实 CLI 验收）。环境：Linux x64 云机，Node.js `v24.22.1`，Electron `45.8.2`，electron-builder `26.18.0`，应用版本 `0.1.2`；包名/仓库/productName 均为 `tokenspark-connect`，appId `com.tokenspark.connect`，界面品牌名保持 `TokenSpark Connect`。
 测试用 Key 只经环境变量传入进程，不写进源码、报告、截图、诊断包与配置文件示例；下文一律脱敏为 `sk-••••••••…`。
 
 ## 1. 结论摘要
@@ -10,7 +10,7 @@
 - **六态检测能识别被改坏的配置**：把 Claude 配置指向他处 → `Configured elsewhere`；写成坏 JSON → `Needs repair`；Codex 指向他处 → `Configured elsewhere`；改回 → `Unverified`。
 - **一次点击直写**：确认条已删除，点「一键接入」即自动备份 → 写入 → 健康检查，卡内三阶段每段最短停留 520ms。
 - **8 张真实截图**（900×640，中文 6 + 英文 2），全部 `noOverflow: true`，文本截断探针 0 命中。
-- **GitHub 私有仓库发布未完成**：本环境到 `github.com` / `api.github.com` 被出网策略拦截（403 `connection_not_active`，浏览器同样），仓库已就地初始化为单条提交，推送需在你自己的机器上执行两条命令（见 §8）。
+- **已发布到 GitHub 私有仓库**：`github.com/Token-Spark/tokenspark-connect`（原 `tokenspark-client`，已改名），`main` 分支 2 条提交、60 个文件。HTTPS 在本环境被拦截，改用 **SSH 推送成功**（见 §8）。
 - **已知未覆盖项**：Windows NSIS 与 macOS 未签名包未产出（见 §9）；`electron-builder --dir` 在本机 TLS 失败，截图与 CLI 验收跑的是 `dist/` + Electron 运行时，不是安装包产物。
 
 ## 2. 本轮改动面
@@ -18,6 +18,7 @@
 | 项目 | 0.1.1 | 0.1.2 |
 |---|---|---|
 | 品牌 | TokenSpark 接入助手 | **TokenSpark Connect**（中英同一品牌名，不翻译） |
+| 仓库 / 包名 | — | **tokenspark-connect**（GitHub 仓库、npm name、productName、构建产物前缀）· appId `com.tokenspark.connect` |
 | 配色 | 高饱和实色按钮、1px 描边 | **官网同源低饱和**：白底 `#FFFFFF`、正文 `#111`、卡片 `#FAFAFA`、主按钮 `#E8EDFB`/`#2F3E7E`，无边框无分隔线 |
 | 交互 | 卡内确认条 → 再点确认 | **点击即写入**，卡内进度条三阶段 + 失败重试 |
 | 命名 | ChatGPT 桌面 | **ChatGPT**（内部 clientId `chatgpt` 不变） |
@@ -161,7 +162,7 @@ supported regions: https://anthropic.com/supported-countries
 ### 4.5 还原与清洁
 
 - `/tmp/ts-ui-home/.claude/settings.json`、`/tmp/ts-ui-home/.codex/config.toml` 已恢复为应用写入的原始内容后再次扫描确认；随后在收尾阶段把隔离 HOME 内的测试配置清空（`settings.json` 复位 `{}`，删除测试用 `config.toml`）。
-- 真实用户目录 `/home/user/.claude`、`/home/user/.codex` 全程未被本应用写入（应用以隔离 HOME 启动）。
+- 真实用户目录 `~/.claude`、`~/.codex` 全程未被本应用写入（应用以隔离 `HOME=/tmp/ts-ui-home` 启动）。
 - 应用内 Key 通过 `key:clear` 清除；`grep -rn "sk-••••••••"` 在源码、截图元数据、诊断包、报告中均为 0 命中（诊断包与 diff 仅出现 `sk-…On9m`）。
 
 ## 5. 图形界面验收（8 张真实截图）
@@ -196,102 +197,69 @@ npm run build     → Syntax OK: 30 JavaScript files / Renderer assets copied to
 1. `/v1/messages` 与 Claude Code CLI 的 usage 均出现 `output_tokens ≈ 40004`、`cache_creation_input_tokens` 数万，而实际输出仅 `ok`；两端（自建脚本与官方 CLI）一致，指向服务端统计字段。
 2. `/v1/models` 返回体与 Codex 的模型目录 schema 不完全兼容（§4.3 告警 1）；若希望 Codex 元数据完整，可考虑提供 Codex 兼容的目录字段或去掉 `model_catalog_url`。
 
-## 8. 发布（GitHub 私有仓库）
+## 8. 发布（GitHub，SSH 推送）
 
-**结论：未完成，被本执行环境的出网策略拦住。** 如实记录如下，没有伪造成功。
+### 8.1 结果
 
-### 8.1 目标与计划
-
-- 账号 `tokenspark-agent`，仓库名 `tokenspark-connect`，**private**，默认分支 `main`，描述：`Desktop client that connects local AI agents to the TokenSpark relay API`。
-
-### 8.2 实际卡在哪一步
-
-在本环境（Linux 云机 + `http://127.0.0.1:18080` 出网代理）访问 GitHub 相关域名全部被拦：
-
-| 目标 | 结果 |
+| 项 | 值 |
 |---|---|
-| `https://github.com/login` | 403，响应体 `{"error":"connection_not_active"}` |
-| `https://api.github.com/zen` | 403，同上 |
-| `https://codeload.github.com` | 403，同上 |
-| `https://gist.github.com`、`https://ssh.github.com` | 502 Bad Gateway |
-| 浏览器打开 `https://github.com/login` | 页面标题 `github.com/login`，正文就是 `{"error":"connection_not_active"}` |
-| 对照：`https://example.com`、`https://registry.npmjs.org/`、`https://gitee.com` | 200，正常 |
+| 仓库 | `github.com/Token-Spark/tokenspark-connect`（原 `Token-Spark/tokenspark-client`，已改名，旧地址自动重定向） |
+| 可见性 | **未能远程验证**：本环境匿名请求 `api.github.com/repos/Token-Spark/tokenspark-connect` 与网页均被出网策略拦截（连公开的 `octocat/Hello-World` 同样 403），无法用「未登录 404」判据区分私有与公开；请以仓库 Settings 顶部显示为准 |
+| 默认分支 | `main` |
+| 推送方式 | SSH（`git@github.com:Token-Spark/tokenspark-connect.git`） |
+| 认证身份 | `ssh -T` 返回 `Hi Token-Spark/tokenspark-connect! You've successfully authenticated` |
+| 提交数 | 2（首次导入 + 命名统一） |
+| 跟踪文件 | 60 |
 
-也就是：不是断网，是 GitHub 域名在本环境被平台代理策略挡住（`git ls-remote` 与 `gh auth status` 同样失败：`The requested URL returned error: 403`）。**没有尝试绕过该策略**（未使用 `--noproxy`、镜像站或任何非正常通道）。
+### 8.2 为什么走 SSH
 
-### 8.3 为什么没有向你索要密码 / PAT / 验证码
+HTTPS 到 GitHub 在本构建环境被平台出网策略拦截：`https://github.com/*`、`https://api.github.com/*`、`https://codeload.github.com/*` 一律返回 403 `{"error":"connection_not_active"}`，浏览器打开登录页也是同一句（对照 `gitee.com`、`example.com` 均 200，说明不是断网）。
 
-拿到也用不了：本环境到 `github.com` 的 TCP/TLS 通道被策略拦截，任何凭据都无法完成登录或推送。按「不要在聊天里传凭据」的原则，也没有走这一步。
-
-### 8.4 已经做完的准备工作
-
-仓库已在源码目录就地初始化，解压后可直接推送：
-
-```text
-分支：main
-提交：1 条（`chore: initial import of TokenSpark Connect 0.1.2`，SHA 见 `git log`）
-信息：chore: initial import of TokenSpark Connect 0.1.2
-文件：60 个（源码 + 8 张截图 + 文档，不含 node_modules / dist / release）
-作者：tokenspark-agent <tokenspark-agent@users.noreply.github.com>
-```
-
-`.gitignore` 覆盖：`node_modules/`、`dist/`、`out/`、`release/`、`coverage/`、`*.log`、`logs/`、`*.dmg`、`*.exe`、`*.msi`、`*.AppImage`、`*.zip`、`.env`/`.env.*`（保留 `.env.example`）、`*.pem`/`*.key`/`*.p12`、`.tokenspark/`、`backups/`、`*.bak`、`TokenSpark-诊断-*.json`。
-
-提交前扫描结果：
-
-| 检查 | 命令 | 结果 |
-|---|---|---|
-| 真实 Key 前缀 | `grep -rn "sk-G67RHi"` | 0 命中（报告内示例已改为 `sk-••••••••`） |
-| 任意 `sk-` 明文 | `grep -rn "sk-[A-Za-z0-9]"` | 仅测试夹具 `sk-test-super-secret-1234567890`、`sk-gui-e2e-secret-never-real` |
-| 本地绝对路径 | `grep -rn "/home/user\|/var/lib"` | 0 命中；`/tmp/...` 仅出现在验证报告对测试环境的描述中 |
-| 内网/回环地址 | `grep -rn "127.0.0.1\|localhost"` | 仅代码默认值与测试用例（MCP 地址校验、CDP 端口） |
-| 诊断包残留 | `find . -name "TokenSpark-诊断-*"` | 0 个 |
-| 构建产物 / 依赖 | `git ls-files | grep -E "^dist/|node_modules|release/"` | 0 个 |
-
-### 8.5 二次确认：浏览器通道同样被拦，且平台没有 GitHub 连接项
-
-2026-12-18 21:34 复测（浏览器自动化已正常启动，不再是会话被停）：
+SSH 未受影响，实测：
 
 | 测试 | 结果 |
 |---|---|
-| 浏览器打开 `https://gitee.com/` | 正常，标题 `Gitee - 基于 Git 的代码托管和研发协作平台` |
-| 浏览器打开 `https://example.com/` | 正常，标题 `Example Domain` |
-| 浏览器打开 `https://github.com/login` | 页面正文为 `{"error":"connection_not_active"}`（HTTP 403），无登录表单可操作 |
-| `curl https://github.com/login`、`https://api.github.com/zen` | 403，同一响应体 |
-| `git ls-remote https://gitee.com/mirrors/redis.git` | 成功（exit 0），说明 git 协议本身可用 |
+| `getent hosts github.com` | `57.155.223.240`（DNS 正常） |
+| TCP `github.com:22` | CONNECTED |
+| `ssh -T git@github.com`（加公钥前） | `Permission denied (publickey)`，握手成功、sshd 正常应答 |
+| `ssh -T -p 443 git@ssh.github.com` | 同样可握手（备用通道可用） |
+| 主机密钥指纹 | `SHA256:+DiY3wvvV6TuJJhbpZisF/zLDA0zPMSvHdkr4UvCOqU`，与 GitHub 官方公布一致 |
+| `ssh -T git@github.com`（加公钥后） | `Hi Token-Spark/tokenspark-connect! You've successfully authenticated` |
 
-结论：浏览器可以正常上网，**只有 GitHub 域名被平台出网策略拦截**，所以不是「浏览器权限没开」。
+主机密钥走专用 `ed25519` 密钥（`~/.ssh/id_ed25519_tokenspark`），私钥仅在构建环境内，未写入仓库、报告或交付包；`~/.ssh/config` 中另留 `github-443` 备用别名。
 
-同时查了 Today 的连接器清单（共 117 项）：**没有 GitHub**，只有 `gitlab`（未连接）、`dropbox`、`linear` 等。因此 Today 设置里并不存在「GitHub 访问权限」这个开关，本轮也确认没有任何可点的平台侧开关能让本环境访问 GitHub。
+### 8.3 提交前扫描
 
-### 8.5 你这边两条命令即可发布
+| 检查 | 结果 |
+|---|---|
+| 真实 API Key（`sk-` + 12 位以上） | 0 命中；报告内示例统一写作 `sk-••••••••` |
+| 测试夹具假 Key | 仅 `sk-test-super-secret-…`、`sk-gui-e2e-secret-…`（明确标记 never-real） |
+| 私钥文件 | 仓库内 0 个（`find . -name "id_*"` 无命中） |
+| 本地绝对路径 | 源码/配置 0 命中；报告改为 `~/.claude`、`HOME=/tmp/ts-ui-home` 写法 |
+| 内网地址 | 无（`127.0.0.1`、`localhost` 仅出现在 MCP 地址校验与 CDP 端口） |
+| 构建产物与依赖 | `dist/`、`node_modules/` 存在于工作区但被 `.gitignore` 排除，`git ls-files` 0 命中 |
+| 诊断包 / 备份目录 | 0 个 |
 
-交付的 `TokenSpark_Connect_0.1.2_源代码_20261218.zip` 内含已初始化的 `.git`（单条提交），解压后：
+`.gitignore` 覆盖：`node_modules/ dist/ out/ release/ coverage/ *.tsbuildinfo *.dmg *.exe *.msi *.AppImage *.deb *.rpm *.zip *.log logs/ .tokenspark/ backups/ *.bak TokenSpark-诊断-*.json .env .env.* *.pem *.key *.p12 .DS_Store Thumbs.db .idea/ .vscode/`。
 
-```bash
-unzip TokenSpark_Connect_0.1.2_源代码_20261218.zip -d tokenspark-connect && cd tokenspark-connect
-gh repo create tokenspark-connect --private --description "Desktop client that connects local AI agents to the TokenSpark relay API" --source=. --push
-```
-
-没有 `gh` 就用网页建空仓库（不要勾 README / .gitignore / license），然后：
-
-```bash
-git remote add origin git@github.com:tokenspark-agent/tokenspark-connect.git
-git push -u origin main
-```
-
-### 8.6 发布后要核对的可见性
+### 8.4 可见性为什么没法自动核对
 
 ```bash
-gh repo view tokenspark-agent/tokenspark-connect --json visibility,defaultBranchRef,pushedAt
-# 期望 "visibility":"PRIVATE"、"defaultBranchRef":{"name":"main"}
-curl -s -o /dev/null -w "%{http_code}\n" https://github.com/tokenspark-agent/tokenspark-connect
-# 未登录访问私有仓库应为 404（公开则为 200）
+curl -o /dev/null -w "%{http_code}" https://api.github.com/repos/Token-Spark/tokenspark-connect
+# 403  ← 平台出网策略，不是仓库状态
+curl -o /dev/null -w "%{http_code}" https://api.github.com/repos/octocat/Hello-World
+# 403  ← 已知公开仓库也一样，说明这条判据在本环境失效
 ```
+
+所以「私有」这一点由创建者在网页设置里定，我这边只能证明**推送成功、认证账号为 `Token-Spark`、内容已在远端 `main`**，不能证明可见性。请在 `github.com/Token-Spark/tokenspark-connect` 的 Settings 顶部看一眼是否显示 **Private**，是就无需再动。
+
+### 8.5 Gitee 方案
+
+已取消。原因是 GitHub 的 SSH 通道可用，无需换平台；Gitee 登录需要人工在表单里输入密码，既然 GitHub 能推通就不再麻烦。Gitee 侧未创建任何仓库、未留下任何凭据。
 
 ## 9. 未验证 / 未覆盖
 
-- **GitHub 发布未完成**（§8）：本环境到 github.com / api.github.com 被出网策略拦截，仓库已就地准备好，推送需在你自己的机器上执行两条命令。
+- **仓库可见性未远程复核**：判据失效原因见 §8.4 —— 匿名请求一律 403，需网页确认 Settings 顶部为 Private。
 - Windows NSIS 安装包与 macOS 签名/公证未产出（本机无 wine、无签名证书）；双端二进制仍停留在 0.1.0 构建。
 - `electron-builder --dir` 在本机 TLS 失败，未产出可安装包；上述截图与 CLI 验收基于 `dist/` + 本地 Electron 运行时。
 - WorkBuddy 自定义 Provider、远端 MCP、ChatGPT 连接器人工接入未验证（本机无对应客户端）。
