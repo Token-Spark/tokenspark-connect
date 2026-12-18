@@ -1,0 +1,85 @@
+{
+  "name": "tokenspark-connect",
+  "version": "0.1.2",
+  "description": "TokenSpark 智能体接入助手：为科研用户一键配置 Claude Code、Codex、WorkBuddy，并引导 ChatGPT 接入。",
+  "private": true,
+  "type": "commonjs",
+  "main": "dist/main.js",
+  "bin": {
+    "tokenspark-connect": "./cli.js"
+  },
+  "scripts": {
+    "test": "node --test --test-reporter=spec tests/*.test.js",
+    "test:coverage": "node --test --experimental-test-coverage tests/*.test.js",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "build": "node scripts/check-syntax.js && tsc -p tsconfig.build.json && node scripts/copy-assets.js",
+    "start": "npm run build && electron .",
+    "pack": "npm run build && electron-builder --dir",
+    "dist:win": "npm run build && electron-builder --win nsis --x64",
+    "dist:mac": "npm run build && electron-builder --mac dmg zip --arm64 --x64",
+    "cli": "node ./cli.js",
+    "test:gui": "node scripts/gui-e2e.js",
+    "test:ui": "node scripts/ui-one-click.js"
+  },
+  "dependencies": {
+    "@iarna/toml": "2.2.5"
+  },
+  "devDependencies": {
+    "@types/node": "^24.10.1",
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0",
+    "typescript": "5.9.3"
+  },
+  "engines": {
+    "node": ">=20.19.0"
+  },
+  "build": {
+    "appId": "uno.tokenspark.connect",
+    "productName": "TokenSpark Connect",
+    "asar": true,
+    "files": [
+      "dist/**/*",
+      "core/**/*",
+      "cli.js",
+      "package.json",
+      "assets/**/*"
+    ],
+    "directories": {
+      "output": "release"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "TokenSpark 接入助手"
+    },
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "artifactName": "TokenSpark-Connect-${version}-win-${arch}.${ext}",
+      "icon": "assets/icon.ico"
+    },
+    "mac": {
+      "target": [
+        "dmg",
+        "zip"
+      ],
+      "category": "public.app-category.developer-tools",
+      "artifactName": "TokenSpark-Connect-${version}-mac-${arch}.${ext}",
+      "identity": null,
+      "hardenedRuntime": false,
+      "icon": "assets/icon.png"
+    },
+    "dmg": {
+      "title": "TokenSpark 接入助手 ${version}"
+    },
+    "linux": {
+      "target": [],
+      "icon": "assets/icon.png"
+    }
+  },
+  "author": "词元之火（上海）人工智能技术有限公司"
+}

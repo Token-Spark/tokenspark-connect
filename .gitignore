@@ -1,0 +1,38 @@
+# 依赖与构建产物
+node_modules/
+dist/
+out/
+release/
+coverage/
+*.tsbuildinfo
+
+# 安装包与压缩包
+*.dmg
+*.exe
+*.msi
+*.AppImage
+*.deb
+*.rpm
+*.zip
+
+# 运行日志与本地数据
+*.log
+logs/
+.tokenspark/
+backups/
+*.bak
+TokenSpark-诊断-*.json
+
+# 密钥与环境
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+
+# 系统与编辑器
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

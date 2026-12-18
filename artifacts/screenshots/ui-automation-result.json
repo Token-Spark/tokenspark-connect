@@ -1,0 +1,138 @@
+{
+  "ok": true,
+  "problems": [],
+  "assertions": [
+    {
+      "step": "initial",
+      "cards": 4,
+      "keyEditorVisible": true,
+      "pills": [
+        "待接入",
+        "待接入",
+        "待接入",
+        "未安装"
+      ]
+    },
+    {
+      "screenshot": "01_首屏未填_Key.png",
+      "width": 900,
+      "height": 640,
+      "scrollWidth": 900,
+      "scrollHeight": 640,
+      "noOverflow": true,
+      "truncated": []
+    },
+    {
+      "step": "key_verified",
+      "maskedKey": "sk-…On9m",
+      "fullKeyInDom": false,
+      "pills": [
+        "待接入",
+        "待接入",
+        "待接入",
+        "未安装"
+      ]
+    },
+    {
+      "screenshot": "02_Key已验证_四卡待接入.png",
+      "width": 900,
+      "height": 640,
+      "scrollWidth": 900,
+      "scrollHeight": 640,
+      "noOverflow": true,
+      "truncated": []
+    },
+    {
+      "step": "writing",
+      "stage": "写入中",
+      "noConfirmStep": true
+    },
+    {
+      "screenshot": "03_点击后自动写入中.png",
+      "width": 900,
+      "height": 640,
+      "scrollWidth": 900,
+      "scrollHeight": 640,
+      "noOverflow": true,
+      "truncated": []
+    },
+    {
+      "step": "connected",
+      "pill": "已接入 · 验证通过",
+      "restoreVisible": true,
+      "keyAbsentFromDiff": true
+    },
+    {
+      "screenshot": "04_接入成功_验证通过.png",
+      "width": 900,
+      "height": 640,
+      "scrollWidth": 900,
+      "scrollHeight": 640,
+      "noOverflow": true,
+      "truncated": []
+    },
+    {
+      "step": "diagnostics",
+      "toast": "诊断包已导出：/tmp/ts-ui-home/TokenSpark-诊断-2026-12-18T11-24-48-453Z.json",
+      "keyAbsentFromToast": true
+    },
+    {
+      "screenshot": "05_还原入口与诊断导出.png",
+      "width": 900,
+      "height": 640,
+      "scrollWidth": 900,
+      "scrollHeight": 640,
+      "noOverflow": true,
+      "truncated": []
+    },
+    {
+      "step": "guide",
+      "chatGptGuide": "文件已生成，在 ChatGPT 里添加 MCP 服务后回来验证。",
+      "workBuddyCapability": "MCP 接入 · Provider 待验证",
+      "chatGptPill": "待接入"
+    },
+    {
+      "screenshot": "06_ChatGPT引导_WorkBuddy边界.png",
+      "width": 900,
+      "height": 640,
+      "scrollWidth": 900,
+      "scrollHeight": 640,
+      "noOverflow": true,
+      "truncated": []
+    },
+    {
+      "step": "english_first",
+      "heading": "TokenSpark Connect",
+      "pills": [
+        "Unverified",
+        "Ready to connect",
+        "Ready to connect",
+        "Not installed"
+      ],
+      "localeStored": "en"
+    },
+    {
+      "screenshot": "07_英文首屏_未接入.png",
+      "width": 900,
+      "height": 640,
+      "scrollWidth": 900,
+      "scrollHeight": 640,
+      "noOverflow": true,
+      "truncated": []
+    },
+    {
+      "step": "english_connected",
+      "codexPill": "Connected · verified",
+      "status": "TokenSpark connected"
+    },
+    {
+      "screenshot": "08_英文已接入态.png",
+      "width": 900,
+      "height": 640,
+      "scrollWidth": 900,
+      "scrollHeight": 640,
+      "noOverflow": true,
+      "truncated": []
+    }
+  ]
+}

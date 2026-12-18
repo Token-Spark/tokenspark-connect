@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TokenSpark Connect</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="app-shell">
+    <header class="topbar">
+      <div class="brand-block">
+        <div class="brand-mark">TS</div>
+        <div class="brand-copy">
+          <h1 data-i18n="app.title">TokenSpark Connect</h1>
+          <p data-i18n="app.subtitle">Connect AI to your research workflow in one step</p>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <div class="locale-switch" role="group" aria-label="Language" data-i18n-aria="locale.label">
+          <button class="locale-option" type="button" data-locale="zh-CN">中文</button>
+          <button class="locale-option" type="button" data-locale="en">EN</button>
+        </div>
+        <button id="status-entry" class="quiet-status" type="button">
+          <span class="status-dot"></span><span id="status-entry-text">Waiting for connection</span>
+        </button>
+      </div>
+    </header>
+
+    <section id="key-panel" class="key-panel" aria-labelledby="key-label">
+      <div id="key-editor">
+        <div class="key-line">
+          <label class="key-label" id="key-label" for="api-key" data-i18n="key.label">API Key</label>
+          <div class="key-input-wrap">
+            <input id="api-key" type="password" autocomplete="off" spellcheck="false" data-i18n-placeholder="key.placeholder" placeholder="Paste your TokenSpark API key">
+            <button id="toggle-key" class="input-action" type="button" data-i18n="key.show">Show</button>
+          </div>
+          <button id="connect-key" class="button primary" type="button" data-i18n="key.verify">Verify and save</button>
+        </div>
+        <p id="key-help" class="key-help" data-i18n="key.help">Verify once. The key never appears in logs, diagnostics or config previews.</p>
+      </div>
+      <div id="key-connected" class="key-connected hidden">
+        <span class="connected-check">✓</span>
+        <strong data-i18n="key.connected">Connected to TokenSpark</strong>
+        <span id="masked-key" class="masked-key"></span>
+        <span class="key-message" id="key-message"></span>
+        <button id="change-key" class="text-button" type="button" data-i18n="key.change">Change</button>
+      </div>
+      <div id="health" class="health-message hidden" role="status"></div>
+    </section>
+
+    <section class="clients-section" aria-labelledby="clients-title">
+      <div class="section-heading">
+        <h2 id="clients-title" data-i18n="app.clientsTitle">Choose an agent to connect</h2>
+        <button id="scan" class="text-button" type="button" data-i18n="app.rescan">Rescan</button>
+      </div>
+      <div id="clients" class="client-grid"></div>
+    </section>
+
+    <footer class="statusbar">
+      <button id="backup-location" class="text-button" type="button" data-i18n="action.backupLocation">Backup location</button>
+      <span class="footer-separator"></span>
+      <button id="export" class="text-button" type="button" data-i18n="action.exportDiagnostics">Export diagnostics</button>
+      <button id="open-logs" class="text-button" type="button" data-i18n="action.logs">Logs</button>
+      <span id="version" class="version"></span>
+    </footer>
+  </main>
+  <div id="toast" class="toast hidden" role="status"></div>
+  <script src="i18n/zh-CN.js"></script>
+  <script src="i18n/en.js"></script>
+  <script src="i18n/index.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

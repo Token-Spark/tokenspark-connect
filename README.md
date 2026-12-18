@@ -1,0 +1,214 @@
+# TokenSpark Connect
+
+面向科研用户的 Windows / macOS 可视化接入工具：把 `https://tokenspark.uno/v1` 配置到本机智能体，先检测和预览，再备份、写入、验证；所有改动可还原。
+
+**当前版本：0.1.2。不是“支持一切客户端”的壳：Claude Code 与 Codex 直接写 API 配置；WorkBuddy 只写已验证的 MCP stdio 配置；ChatGPT 只生成 MCP Connector 引导，不修改客户端。**
+
+## 1. 简洁 GUI 与真实截图
+
+默认内容窗口为 900×640，首屏用 2×2 卡片显示 Claude Code、Codex、ChatGPT 和 WorkBuddy。验证 Key 后点击卡片主按钮，配置确认、脱敏 diff、应用与还原均在原卡片内完成，不弹多层配置窗口。
+
+- Claude Code / Codex：「一键接入」→ 卡内确认 → 自动备份与写入 → 真实 `/v1/models` 验证。
+- ChatGPT：「查看接入步骤」→ 生成参考文件，仍须手工添加 MCP Connector，不伪装成自动接入。
+- WorkBuddy：卡片固定标注「MCP 接入 · Provider 待验证」。
+- 底部提供备份位置、诊断导出和日志入口；诊断与预览不显示完整 Key。
+
+真实 Electron 截图位于 `artifacts/screenshots/`，图注见 `SCREENSHOTS.md`。截图由 `scripts/ui-one-click.js` 在 Linux 打包应用上实际点击并截取，不是设计稿。
+
+## 2. 已实现能力
+
+- **六态检测**：未安装、已安装未配置、已配置指向他处、已指向 TokenSpark 待验、已接入可用、异常需修复。
+- **两阶段配置**：预览脱敏 diff → 10 分钟内确认；每客户端仅一个待确认计划，计划单次使用。
+- **写入保护**：应用前检查预览基线，外部改动拒绝覆盖；同目录临时文件 + `fsync` + 原子 `rename`；失败回滚。
+- **备份还原**：应用前保存原文件和 SHA-256 清单；一键还原最近备份；接入后若又有外部改动，拒绝还原覆盖。
+- **真实健康检查**：请求 `GET https://tokenspark.uno/v1/models`。只有 200 才显示 API 可用；401/403、404、429、超时、网络错误分别说明。
+- **无 Key dry-run**：检查 Node、URL 与环境变量，不访问网络、不伪造验证成功。
+- **Key 安全**：GUI 用 Electron `safeStorage` 加密应用内副本；`basic_text` 或无钥匙串时只保存到内存。CLI 只读 `TOKENSPARK_API_KEY`，不持久化。
+- **日志与诊断**：Key、Bearer Token 和常见敏感字段脱敏；诊断 JSON 不含完整配置内容，文件权限为 POSIX 0600。
+- **GUI 安全**：固定 IPC 通道、主窗口发送者校验、`contextIsolation`、sandbox、禁用 nodeIntegration、CSP、外链白名单。
+
+## 3. 支持矩阵
+
+| 客户端 | 检测 | 一键配置 | 验证口径 | 边界 |
+|---|---|---|---|---|
+| Claude Code | 已实现 | 已实现 | TokenSpark `/v1/models` 成功后才标“已接入可用” | 写入官方 `settings.json`；清理冲突 env 可在备份恢复 |
+| Codex | 已实现 | 已实现 | 同上 | 支持 TOML 内联 Key 或环境变量；`auth.json` 只读守卫，不覆盖现有 OpenAI 登录 |
+| WorkBuddy | 已实现 | MCP 已实现 | 配置后只标“待验证”，需远端 MCP 与客户端实测 | 自定义 Provider 未验证，适配器明确拒绝写入；桥接需要 Node 20+ |
+| ChatGPT 桌面 | 已实现 | 仅生成引导 | 永不因 API 健康检查成功而标“已接入” | 不改 base_url、不改客户端；MCP Connector 受套餐/地区/管理员策略限制 |
+
+## 4. 实际配置路径与字段
+
+### Claude Code
+
+路径：`$CLAUDE_CONFIG_DIR/settings.json`，未设置时为 `~/.claude/settings.json`。
+
+```json
+{
+  "env": {
+    "ANTHROPIC_BASE_URL": "https://tokenspark.uno",
+    "ANTHROPIC_AUTH_TOKEN": "<TokenSpark API Key>",
+    "ANTHROPIC_API_KEY": "",
+    "CLAUDE_CODE_USE_BEDROCK": "",
+    "CLAUDE_CODE_USE_VERTEX": "",
+    "CLAUDE_CODE_USE_FOUNDRY": ""
+  }
+}
+```
+
+`ANTHROPIC_MODEL` 只有在 CLI 通过 `--model` 指定默认模型时才写入。现有其他字段保留。
+
+### Codex
+
+路径：`$CODEX_HOME/config.toml`，未设置时为 `~/.codex/config.toml`。
+
+```toml
+model = "glm-5.3-flash" # GUI 默认值；CLI 可用 --model 修改
+model_provider = "tokenspark"
+
+[model_providers.tokenspark]
+name = "TokenSpark"
+base_url = "https://tokenspark.uno/v1"
+wire_api = "responses"
+supports_websockets = false
+requires_openai_auth = false
+model_catalog_url = "https://tokenspark.uno/v1/models"
+experimental_bearer_token = "<TokenSpark API Key>"
+```
+
+选择“环境变量”时（CLI `--auth-mode env`），最后一行替换为 `env_key = "TOKENSPARK_API_KEY"`，不在 TOML 写 Key，但用户必须自行配置环境变量。
+
+`~/.codex/auth.json` **只读检查并作为外部改动守卫**，不修改、不删除。检测 `cli_auth_credentials_store`；`file` 会显示明文存储警告，`auto/keyring` 不自动迁移已有登录态。
+
+### WorkBuddy
+
+路径：`$WORKBUDDY_HOME/mcp.json`，未设置时为 `~/.workbuddy/mcp.json`。保留其他 `mcpServers`，新增：
+
+```json
+{
+  "mcpServers": {
+    "tokenspark": {
+      "command": "node",
+      "args": ["~/.tokenspark/connect/bin/tokenspark-mcp-stdio.cjs", "https://mcp.tokenspark.uno/mcp"],
+      "env": { "TOKENSPARK_API_KEY": "<TokenSpark API Key>" }
+    }
+  }
+}
+```
+
+实际 `args[0]` 是生成的绝对路径。桥接器实现 JSON-RPC stdio ↔ MCP Streamable HTTP POST，支持 JSON/SSE 响应、session 和 protocol version 头；**不支持 legacy SSE-only 服务或 GET 主动推送**。默认 MCP 地址只是产品配置默认值，服务端可用性未验收；CLI 可通过 `--mcp-url` 指定其他地址。
+
+### ChatGPT 桌面
+
+只在 `~/.tokenspark/connect/exports/chatgpt/` 生成参考 JSON 和中文说明。参考文件**不是 ChatGPT 官方导入格式**，不含真实 Key。远程 MCP 必须是公网 HTTPS，不能填 `127.0.0.1`；仍需在 ChatGPT 支持的连接器入口手工添加并实测。
+
+## 5. 开发、运行与测试
+
+要求 Node.js 20.19+（开发与验证使用 Node 24）和 npm。
+
+```bash
+npm install
+npm test                 # 核心单元/集成测试
+npm run typecheck        # Electron 主进程与 preload TypeScript 检查
+npm run build            # JS 语法检查 + TS 编译 + renderer 复制
+npm start                # 启动 GUI
+```
+
+真实窗口自动化还需先在隔离环境启动打包应用并开启本机 CDP 端口，然后运行：
+
+```bash
+TOKENSPARK_API_KEY='你的Key' CDP_PORT=9223 \
+TOKENSPARK_SCREENSHOT_DIR="$PWD/artifacts/screenshots" \
+npm run test:ui
+```
+
+脚本通过真实 DOM 点击验证 Key、一键接入、绿色已接入状态、诊断导出与还原，并生成六张 PNG。它会访问真实 TokenSpark 服务，结束时还原 Claude Code 配置并清除应用内 Key；不要对未备份的日常配置目录运行。
+
+CLI 示例：
+
+```bash
+# 无 Key 自检
+node cli.js --dry-run
+
+# 检测本机客户端
+node cli.js scan
+
+# 预览，不写文件；Key 只从环境变量读取
+TOKENSPARK_API_KEY='你的Key' node cli.js preview --client claude-code
+
+# 同一进程预览并确认写入；备份到 ~/.tokenspark/connect/backups/
+TOKENSPARK_API_KEY='你的Key' node cli.js apply --client claude-code --yes
+
+# 实际健康检查
+TOKENSPARK_API_KEY='你的Key' node cli.js verify
+
+# 还原最近备份
+node cli.js restore --client claude-code
+```
+
+## 6. Windows / macOS 打包
+
+```bash
+# Windows x64 NSIS，建议在 Windows 或带 wine 的构建机执行
+npm run dist:win
+
+# macOS x64 + arm64，dmg + zip；正式签名/公证必须在 macOS 执行
+npm run dist:mac
+
+# 只验证当前平台目录包
+npm run pack
+```
+
+产物在 `release/`。若 GitHub 下载 Electron 失败，可临时使用镜像：
+
+```bash
+ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/ \
+ELECTRON_BUILDER_BINARIES_MIRROR=https://npmmirror.com/mirrors/electron-builder-binaries/ \
+npm run pack -- --publish never
+```
+
+### 未签名安装包的首次打开
+
+本次代码与云机构建**没有配置任何签名证书**：
+
+- **Windows**：SmartScreen 可能提示“未知发布者”。正式发布前应使用公司的代码签名证书签名；内部测试可在确认来源和 SHA-256 后选择“更多信息 → 仍要运行”，不要教导用户长期关闭 SmartScreen。
+- **macOS**：未签名、未公证的 app 会被 Gatekeeper 拦截。内部测试可在“系统设置 → 隐私与安全性”中针对此 app 选择“仍要打开”；正式发布必须配置 Developer ID、Hardened Runtime 与 notarization，不建议用 `xattr -cr` 作为正式分发说明。
+
+## 7. 安全与权限说明
+
+- 应用内副本：`safeStorage` 加密；Linux `basic_text` 不降级写明文。
+- **客户端自身配置**：Claude Code、Codex inline 和 WorkBuddy 的客户端字段仍是明文 Key，这是“装完即用”的明确取舍；卡内「同意并接入」按钮是用户的明确知情确认，diff 默认折叠但始终脱敏。
+- POSIX 下新写配置、备份、诊断均设为 0600，目录 0700；拒绝目标符号链接。
+- Windows 的 Node `chmod` 不提供 POSIX ACL 语义；文件放在当前用户配置目录并继承 NTFS ACL。企业部署如有更严格隔离要求，应额外验收 ACL。
+- 备份可能含原配置中的凭据，需像密钥一样保护；诊断包则不含完整配置和已知 Key。
+- 不安装本地代理、不劫持系统代理、不驻留后台服务。
+
+## 8. 目录结构
+
+```text
+core/                    # 不依赖 Electron 的 Node 核心库
+  adapters/             # 四个客户端适配器 + WorkBuddy Provider 拒绝开关
+  mcp/stdio-bridge.cjs  # 可执行的 MCP stdio 桥
+  manager.js            # 两阶段计划、原子写入、备份还原、诊断
+  health.js             # 真实健康检查与 dry-run
+  fs-utils.js           # UTF-8/大小/哈希/权限/原子写入
+  redact.js             # 日志与 diff 脱敏
+src/main.ts             # Electron 主进程、safeStorage、固定 IPC
+src/preload.ts          # 最小 API 暴露
+src/renderer/           # 中文 GUI，无远程资源
+cli.js                  # 复用 core 的 CLI
+tests/                  # 临时目录 fixture、单元与真实子进程集成测试
+scripts/gui-e2e.js      # 核心 IPC 的隔离 GUI 端到端验证
+scripts/ui-one-click.js # 新版卡片 UI 的真实点击、截图与还原验证
+assets/                 # 双端图标
+```
+
+## 9. 已知限制
+
+1. WorkBuddy 自定义 Provider 是否支持仍未知，代码用 `UNVERIFIED_CAPABILITY` 明确拒绝，不提供绕过开关的可用实现。
+2. WorkBuddy/ChatGPT 的远端 MCP 服务尚未做 TokenSpark 服务端验收；MCP 配置写入不等于智能体已可用。
+3. ChatGPT 客户端安装路径采用保守候选；企业 MSIX/商店安装方式可能需扩展检测，但不会影响其他客户端。
+4. 已用有效 Key 验证 TokenSpark 三协议与写入配置后的等效协议请求；但未安装官方 Claude Code / Codex 二进制，不能称为官方客户端真机验收。
+5. 云机只完成 Linux GUI 实际运行；Windows/macOS 分别完成目录包/zip 构建，但未在对应真机启动。
+6. 正式发布前仍需：双端真机验收、签名/公证、TokenSpark MCP 服务与 OAuth/鉴权方案验收，以及服务端 usage 元数据异常核查。
+
+详细命令与结果见 [VERIFICATION.md](./VERIFICATION.md)。

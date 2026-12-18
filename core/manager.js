@@ -1,0 +1,262 @@
+const fs = require('node:fs');
+const path = require('node:path');
+const crypto = require('node:crypto');
+const { ClaudeCodeAdapter } = require('./adapters/claude-code');
+const { CodexAdapter } = require('./adapters/codex');
+const { ChatGptAdapter } = require('./adapters/chatgpt');
+const { WorkBuddyAdapter } = require('./adapters/workbuddy');
+const { ConnectError, asConnectError, publicError } = require('./errors');
+const { readSnapshot, atomicWrite, assertUnchanged, removeFile, sha256, ensureParent } = require('./fs-utils');
+const { unifiedDiff } = require('./diff');
+const { redactSecrets, redactObject } = require('./redact');
+const { normalizeLocale, msg, stateLabels } = require('./i18n');
+const { resolveStateHome, DEFAULT_API_BASE_URL, DEFAULT_MCP_URL, PLAN_TTL_MS } = (() => {
+  const paths = require('./paths');
+  const constants = require('./constants');
+  return { ...paths, ...constants };
+})();
+
+class ConfigManager {
+  constructor(options = {}) {
+    this.env = options.env || process.env;
+    this.platform = options.platform || process.platform;
+    this.stateHome = options.stateHome || resolveStateHome(this.env);
+    this.logger = options.logger || { info() {}, warn() {}, error() {}, addSecret() {} };
+    this.now = options.now || (() => Date.now());
+    this.context = {
+      env: this.env,
+      platform: this.platform,
+      apiBaseUrl: options.apiBaseUrl || DEFAULT_API_BASE_URL,
+      mcpUrl: options.mcpUrl || DEFAULT_MCP_URL,
+      commandExists: options.commandExists,
+      locale: normalizeLocale(options.locale || 'zh-CN')
+    };
+    this.adapters = new Map([
+      ['claude-code', new ClaudeCodeAdapter(this.context)],
+      ['codex', new CodexAdapter(this.context)],
+      ['chatgpt', new ChatGptAdapter(this.context)],
+      ['workbuddy', new WorkBuddyAdapter(this.context)]
+    ]);
+    this.plans = new Map();
+    this.locks = new Map();
+  }
+
+  get clientIds() { return [...this.adapters.keys()]; }
+
+  get locale() { return this.context.locale; }
+
+  get stateLabels() { return stateLabels(this.context.locale); }
+
+  /** 切换语言：只影响后续读取的文案与之后生成的配置注释，已写入的文件不会自动改写。 */
+  setLocale(locale) {
+    this.context.locale = normalizeLocale(locale);
+    for (const adapter of this.adapters.values()) {
+      if (typeof adapter.setLocale === 'function') adapter.setLocale(this.context.locale);
+    }
+    return this.context.locale;
+  }
+
+  adapter(clientId) {
+    const adapter = this.adapters.get(clientId);
+    if (!adapter) throw new ConnectError('UNKNOWN_CLIENT', `不支持的客户端：${clientId}`);
+    return adapter;
+  }
+
+  scan({ health = null } = {}) {
+    return this.clientIds.map((id) => {
+      try { return this.adapter(id).detect({ health }); }
+      catch (error) {
+        return {
+          id, name: id, state: 'error', stateLabel: msg(this.context.locale, 'state.error'),
+          installed: true, canApply: false, warnings: [publicError(error).message], details: [], configPaths: []
+        };
+      }
+    });
+  }
+
+  preview(clientId, options = {}) {
+    const adapter = this.adapter(clientId);
+    const detected = adapter.detect({ health: null });
+    if (!detected.installed && clientId !== 'chatgpt') {
+      throw new ConnectError('CLIENT_NOT_INSTALLED', `未检测到 ${detected.name}。请先安装客户端，再执行一键接入。`);
+    }
+    if (options.apiKey) this.logger.addSecret(options.apiKey);
+    const built = adapter.buildChanges(options);
+    const id = crypto.randomUUID();
+    const now = this.now();
+    const plan = {
+      id, clientId, createdAt: now, expiresAt: now + PLAN_TTL_MS,
+      changes: built.changes,
+      guardSnapshots: built.guardSnapshots || [],
+      requiresConsent: Boolean(built.requiresConsent),
+      warnings: built.warnings || []
+    };
+    this.plans.set(clientId, plan); // 每个客户端只保留一个待确认预览，旧预览立即失效。
+    const publicPlan = this.publicPlan(plan, options.apiKey);
+    this.logger.info('config.preview', { clientId, planId: id, files: plan.changes.map((change) => change.path) });
+    return publicPlan;
+  }
+
+  publicPlan(plan, apiKey = '') {
+    return {
+      id: plan.id,
+      clientId: plan.clientId,
+      expiresAt: new Date(plan.expiresAt).toISOString(),
+      requiresConsent: plan.requiresConsent,
+      warnings: redactObject(plan.warnings, apiKey ? [apiKey] : []),
+      files: plan.changes.map((change) => ({
+        path: change.path,
+        action: change.before.exists ? 'modify' : 'create',
+        diff: redactSecrets(unifiedDiff(change.before.content, change.after, change.path), apiKey ? [apiKey] : [])
+      }))
+    };
+  }
+
+  async apply(planId, { consent = false, onStage = null } = {}) {
+    const found = [...this.plans.values()].find((candidate) => candidate.id === planId);
+    if (!found) throw new ConnectError('PLAN_NOT_FOUND', '预览不存在或已使用，请重新生成。');
+    return this.withLock(found.clientId, async () => {
+      const plan = this.plans.get(found.clientId);
+      if (!plan || plan.id !== planId) throw new ConnectError('PLAN_NOT_FOUND', '预览已失效，请重新生成。');
+      if (this.now() > plan.expiresAt) throw new ConnectError('PLAN_EXPIRED', '预览已超过 10 分钟，请重新生成。');
+      if (plan.requiresConsent && consent !== true) throw new ConnectError('CONSENT_REQUIRED', '必须明确同意客户端配置中的明文 Key 存储方式。');
+      this.plans.delete(found.clientId); // 校验通过后单次使用；并发确认不会重复写入。
+      for (const change of plan.changes) assertUnchanged(change.path, change.before);
+      for (const guard of plan.guardSnapshots) assertUnchanged(guard.path, guard);
+      if (typeof onStage === 'function') onStage('backup');
+      const backup = this.createBackup(plan);
+      if (typeof onStage === 'function') onStage('write');
+      const written = [];
+      try {
+        for (const change of plan.changes) {
+          atomicWrite(change.path, change.after, { mode: 0o600 });
+          written.push(change);
+        }
+        this.writeManifest({ ...backup.manifest, status: 'applied', appliedAt: new Date().toISOString() });
+        this.logger.info('config.applied', { clientId: plan.clientId, backupId: backup.id, files: written.map((change) => change.path) });
+        return { ok: true, backupId: backup.id, backupDir: backup.dir, files: written.map((change) => change.path) };
+      } catch (error) {
+        const rollbackErrors = [];
+        for (const change of [...written].reverse()) {
+          try {
+            if (change.before.exists) atomicWrite(change.path, change.before.content, { mode: 0o600 });
+            else removeFile(change.path);
+          } catch (rollbackError) { rollbackErrors.push(`${change.path}: ${rollbackError.message}`); }
+        }
+        this.writeManifest({ ...backup.manifest, status: 'failed', error: publicError(error).message, rollbackErrors });
+        this.logger.error('config.apply_failed', { clientId: plan.clientId, backupId: backup.id, error: publicError(error), rollbackErrors });
+        throw new ConnectError('APPLY_ROLLED_BACK', `应用失败，已回滚本次写入：${publicError(error).message}`, { backupId: backup.id, rollbackErrors });
+      }
+    });
+  }
+
+  createBackup(plan) {
+    const id = `${new Date(this.now()).toISOString().replace(/[:.]/g, '-')}-${crypto.randomUUID().slice(0, 8)}`;
+    const dir = path.join(this.stateHome, 'backups', id);
+    fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+    const entries = plan.changes.map((change, index) => {
+      const backupFile = path.join(dir, `${String(index).padStart(3, '0')}.before`);
+      if (change.before.exists) atomicWrite(backupFile, change.before.content, { mode: 0o600 });
+      return {
+        path: change.path,
+        existed: change.before.exists,
+        backupFile: change.before.exists ? path.basename(backupFile) : null,
+        beforeHash: change.before.hash,
+        afterHash: sha256(change.after)
+      };
+    });
+    const manifest = {
+      schema: 'tokenspark.backup/v1', id, clientId: plan.clientId, planId: plan.id,
+      createdAt: new Date(this.now()).toISOString(), status: 'pending', entries
+    };
+    const backup = { id, dir, manifest };
+    this.writeManifest(manifest);
+    return backup;
+  }
+
+  manifestPath(backupId) {
+    if (!/^[A-Za-z0-9_.-]+$/.test(backupId)) throw new ConnectError('INVALID_BACKUP_ID', '备份编号无效。');
+    return path.join(this.stateHome, 'backups', backupId, 'manifest.json');
+  }
+
+  writeManifest(manifest) {
+    atomicWrite(this.manifestPath(manifest.id), `${JSON.stringify(manifest, null, 2)}\n`, { mode: 0o600 });
+  }
+
+  readManifest(backupId) {
+    const file = this.manifestPath(backupId);
+    const snapshot = readSnapshot(file, { allowMissing: false });
+    try { return JSON.parse(snapshot.content); } catch (error) {
+      throw new ConnectError('INVALID_BACKUP', `备份清单损坏：${file}`, { cause: error.message });
+    }
+  }
+
+  listBackups(clientId = null) {
+    const root = path.join(this.stateHome, 'backups');
+    if (!fs.existsSync(root)) return [];
+    const backups = [];
+    for (const id of fs.readdirSync(root)) {
+      try {
+        const manifest = this.readManifest(id);
+        if (manifest.status === 'applied' && (!clientId || manifest.clientId === clientId)) {
+          backups.push({ id, clientId: manifest.clientId, createdAt: manifest.createdAt, files: manifest.entries.map((entry) => entry.path) });
+        }
+      } catch { /* 损坏备份保留在磁盘，但不作为可还原项展示。 */ }
+    }
+    return backups.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }
+
+  async restore(backupId) {
+    const manifest = this.readManifest(backupId);
+    if (manifest.status !== 'applied') throw new ConnectError('BACKUP_NOT_RESTORABLE', '该备份不是可还原的应用备份。');
+    return this.withLock(manifest.clientId, async () => {
+      for (const entry of manifest.entries) {
+        const current = readSnapshot(entry.path);
+        const currentHash = current.exists ? current.hash : null;
+        if (currentHash !== entry.afterHash) {
+          throw new ConnectError('RESTORE_DRIFT', `还原已取消：文件在接入后又被修改，为避免覆盖新改动，请先手工处理：${entry.path}`, { path: entry.path });
+        }
+      }
+      for (const entry of [...manifest.entries].reverse()) {
+        if (entry.existed) {
+          const backupContent = readSnapshot(path.join(path.dirname(this.manifestPath(backupId)), entry.backupFile), { allowMissing: false });
+          if (backupContent.hash !== entry.beforeHash) throw new ConnectError('BACKUP_CORRUPT', `备份校验失败：${entry.path}`);
+          atomicWrite(entry.path, backupContent.content, { mode: 0o600 });
+        } else removeFile(entry.path);
+      }
+      this.writeManifest({ ...manifest, status: 'restored', restoredAt: new Date().toISOString() });
+      this.logger.info('config.restored', { backupId, clientId: manifest.clientId });
+      return { ok: true, backupId, clientId: manifest.clientId };
+    });
+  }
+
+  async restoreLatest(clientId) {
+    const latest = this.listBackups(clientId)[0];
+    if (!latest) throw new ConnectError('NO_BACKUP', '没有可还原的备份。');
+    return this.restore(latest.id);
+  }
+
+  async withLock(key, operation) {
+    const previous = this.locks.get(key) || Promise.resolve();
+    const current = previous.catch(() => {}).then(operation);
+    this.locks.set(key, current);
+    try { return await current; } finally {
+      if (this.locks.get(key) === current) this.locks.delete(key);
+    }
+  }
+
+  exportDiagnostics(targetPath, data) {
+    const safe = redactObject({
+      schema: 'tokenspark.diagnostics/v1',
+      generatedAt: new Date().toISOString(),
+      note: this.context.locale === 'en'
+        ? 'Redacted: no API key or full config content. File hashes help support troubleshooting.'
+        : '本文件已脱敏；不包含 API Key 或完整配置内容。文件哈希可用于支持排障。',
+      ...data
+    });
+    atomicWrite(targetPath, `${JSON.stringify(safe, null, 2)}\n`, { mode: 0o600 });
+    return targetPath;
+  }
+}
+
+module.exports = { ConfigManager };

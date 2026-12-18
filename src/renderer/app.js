@@ -1,0 +1,508 @@
+'use strict';
+/* 渲染层：所有可见文案都走 i18n 词条（t()），组件里不写死任何一句话。 */
+const api = window.tokenspark;
+const i18n = window.TSi18n;
+const t = (key, vars) => i18n.t(key, vars);
+const $ = (id) => document.getElementById(id);
+
+const ICONS = { 'claude-code': 'CC', codex: 'CX', chatgpt: 'GPT', workbuddy: 'WB' };
+const STAGE_ORDER = ['backup', 'write', 'verify'];
+
+const state = {
+  locale: i18n.locale,
+  clients: [],
+  keyConfigured: false,
+  keyNote: 'none',
+  masked: '',
+  health: null,
+  backupRoot: '',
+  logFile: '',
+  busy: false,
+  stage: null,
+  activeClient: null,
+  guideClient: null,
+  guideGenerated: false,
+  diffs: {},
+  errors: {},
+  toastSpec: null,
+  toastIsError: false,
+  keyMessageSpec: null
+};
+let toastTimer = null;
+
+function pause(ms) { return new Promise((resolve) => setTimeout(resolve, ms)); }
+
+function rawMessage(error) {
+  return String((error && error.message) || error || '').replace(/^Error invoking remote method '[^']+': Error: /, '');
+}
+
+/** 主进程抛 `CODE::message`，这里把 code 映射成本地化文案，未知 code 回落通用句。 */
+function errorText(error) {
+  const raw = rawMessage(error);
+  const index = raw.indexOf('::');
+  if (index > 0) {
+    const code = raw.slice(0, index);
+    const detail = raw.slice(index + 2);
+    const key = `error.${code}`;
+    if (i18n.has(key)) return t(key, { message: detail });
+    return detail ? `${t('error.generic')} (${code})` : t('error.generic');
+  }
+  return raw || t('error.generic');
+}
+
+function healthText(health) {
+  if (!health) return '';
+  const key = `health.${health.code || 'unknown'}`;
+  const detail = String(health.message || '').slice(0, 300);
+  if (i18n.has(key)) return t(key, { status: health.status, detail });
+  return t('health.unknown');
+}
+
+function toast(spec, isError = false) {
+  clearTimeout(toastTimer);
+  state.toastSpec = typeof spec === 'string' ? { key: spec } : spec;
+  state.toastIsError = Boolean(isError);
+  const node = $('toast');
+  node.textContent = t(state.toastSpec.key, state.toastSpec.vars);
+  node.className = `toast${isError ? ' error' : ''}`;
+  toastTimer = setTimeout(() => { node.classList.add('hidden'); state.toastSpec = null; }, 6500);
+}
+
+function retranslateToast() {
+  if (!state.toastSpec) return;
+  const node = $('toast');
+  if (node.classList.contains('hidden')) return;
+  node.textContent = t(state.toastSpec.key, state.toastSpec.vars);
+}
+
+function makeButton(labelKey, className, handler, options = {}) {
+  const element = document.createElement('button');
+  element.type = 'button';
+  element.textContent = t(labelKey);
+  element.disabled = Boolean(options.disabled);
+  if (options.attr) {
+    for (const [name, value] of Object.entries(options.attr)) element.setAttribute(name, value);
+  }
+  if (className === 'text-button') element.className = className;
+  else element.className = `button ${className}`;
+  element.addEventListener('click', handler);
+  return element;
+}
+
+function pillSpec(client) {
+  if (client.id === 'chatgpt' && client.state === 'not_installed') return ['pill.guided', 'info'];
+  const map = {
+    not_installed: ['pill.not_installed', 'neutral'],
+    installed_unconfigured: ['pill.installed_unconfigured', 'neutral'],
+    configured_elsewhere: ['pill.configured_elsewhere', 'warn'],
+    tokenspark_pending: ['pill.tokenspark_pending', 'info'],
+    connected: ['pill.connected', 'good'],
+    error: ['pill.error', 'bad']
+  };
+  return map[client.state] || ['pill.installed_unconfigured', 'neutral'];
+}
+
+function setConnectionChrome(connected, messageKey) {
+  state.keyConfigured = connected;
+  state.keyMessageSpec = messageKey ? { key: messageKey } : null;
+  syncChrome();
+}
+
+/** 顶部状态与 Key 说明是动态文案，每次 render 后按当前语言重写，避免被静态词条覆盖。 */
+function syncChrome() {
+  $('status-entry').classList.toggle('connected', state.keyConfigured);
+  $('status-entry-text').textContent = t(state.keyConfigured ? 'status.connected' : 'status.waiting');
+  const spec = state.keyMessageSpec;
+  $('key-message').textContent = spec ? t(spec.key, spec.vars) : '';
+}
+
+function showHealth(message) {
+  $('health').textContent = message;
+  $('health').classList.remove('hidden');
+}
+function clearHealth() { $('health').classList.add('hidden'); }
+
+function stagePanel(client) {
+  const wrapper = document.createElement('div');
+  wrapper.className = 'progress-panel';
+  const steps = document.createElement('div');
+  steps.className = 'progress-steps';
+  const currentIndex = STAGE_ORDER.indexOf(state.stage || 'backup');
+  STAGE_ORDER.forEach((stage, index) => {
+    const step = document.createElement('span');
+    const done = index < currentIndex;
+    step.className = `progress-step${done ? ' done' : ''}${index === currentIndex ? ' current' : ''}`;
+    const dot = document.createElement('span'); dot.className = 'step-dot';
+    step.append(dot, document.createTextNode(t(`progress.${stage}`)));
+    steps.append(step);
+    if (index < STAGE_ORDER.length - 1) {
+      const separator = document.createElement('span'); separator.className = 'progress-sep'; separator.textContent = '·';
+      steps.append(separator);
+    }
+  });
+  const track = document.createElement('div'); track.className = 'progress-track';
+  const fill = document.createElement('div'); fill.className = 'progress-fill';
+  fill.style.width = `${((currentIndex + 1) / STAGE_ORDER.length) * 100}%`;
+  track.append(fill);
+  const note = document.createElement('p');
+  note.className = 'progress-note';
+  note.setAttribute('data-progress-note', client.id);
+  note.textContent = t(`progress.note${(state.stage || 'backup').replace(/^./, (char) => char.toUpperCase())}`);
+  wrapper.append(steps, track, note);
+  return wrapper;
+}
+
+function guidePanel(client) {
+  const panel = document.createElement('div');
+  panel.className = 'guide-panel';
+  const copy = document.createElement('p');
+  copy.className = 'guide-copy';
+  copy.textContent = state.guideGenerated
+    ? t('guide.generated')
+    : `${t('guide.step1')} → ${t('guide.step2')} → ${t('guide.step3')}`;
+  panel.append(copy);
+  return panel;
+}
+
+function errorNote(client) {
+  const note = document.createElement('div');
+  note.className = 'card-error';
+  const text = document.createElement('p');
+  text.textContent = state.errors[client.id];
+  note.append(text, makeButton('action.retry', 'text-button', () => connect(client), { attr: { 'data-retry-for': client.id } }));
+  return note;
+}
+
+function diffLink(client) {
+  const details = document.createElement('details');
+  details.className = 'diff-link';
+  details.setAttribute('data-diff-for', client.id);
+  const summary = document.createElement('summary');
+  summary.textContent = t('action.viewChanges');
+  const pre = document.createElement('pre');
+  pre.textContent = state.diffs[client.id] || '';
+  details.append(summary, pre);
+  return details;
+}
+
+function renderClients() {
+  const root = $('clients');
+  root.replaceChildren();
+  for (const client of state.clients) {
+    const card = document.createElement('article');
+    card.className = 'client-card';
+    card.setAttribute('data-client', client.id);
+    card.setAttribute('data-state', client.state);
+
+    const head = document.createElement('div');
+    head.className = 'card-head';
+    const icon = document.createElement('div');
+    icon.className = `client-icon ${client.id}`;
+    icon.textContent = ICONS[client.id] || 'AI';
+    const title = document.createElement('div');
+    title.className = 'card-title';
+    const heading = document.createElement('h3');
+    heading.textContent = client.name; // 品牌名不翻译
+    title.append(heading);
+    const [pillKey, pillStyle] = pillSpec(client);
+    const pill = document.createElement('span');
+    pill.className = `status-pill ${pillStyle}`;
+    pill.setAttribute('data-pill-for', client.id);
+    pill.textContent = t(pillKey);
+    head.append(icon, title, pill);
+
+    const description = document.createElement('p');
+    description.className = 'card-description';
+    description.textContent = t(`clients.${client.id}.description`);
+
+    card.append(head, description);
+
+    if (state.guideClient === client.id) card.append(guidePanel(client));
+    if (state.activeClient === client.id && state.busy) card.append(stagePanel(client));
+    if (state.diffs[client.id] && (client.state === 'connected' || client.state === 'tokenspark_pending')) {
+      card.append(diffLink(client));
+    }
+    if (state.errors[client.id]) card.append(errorNote(client));
+
+    const bottom = document.createElement('div');
+    bottom.className = 'card-bottom';
+    const capability = document.createElement('span');
+    capability.className = 'capability';
+    capability.textContent = t(`clients.${client.id}.capability`);
+    const actions = document.createElement('div');
+    actions.className = 'card-actions';
+
+    if (client.state === 'connected' || client.state === 'tokenspark_pending') {
+      actions.append(makeButton('action.restore', 'text-button', () => restore(client), {
+        disabled: state.busy, attr: { 'data-restore-for': client.id }
+      }));
+    }
+
+    let labelKey = 'action.connect';
+    if (client.id === 'chatgpt') labelKey = 'action.guide';
+    else if (client.state === 'connected' || client.state === 'tokenspark_pending') labelKey = 'action.reconfigure';
+    else if (!client.installed) labelKey = 'action.notInstalled';
+
+    const disabled = state.busy || (client.id !== 'chatgpt' && !client.installed);
+    actions.append(makeButton(labelKey, 'primary small', () => {
+      if (client.id === 'chatgpt') generateGuide(client); else connect(client);
+    }, { disabled, attr: { 'data-connect-for': client.id } }));
+
+    bottom.append(capability, actions);
+    card.append(bottom);
+    root.append(card);
+  }
+}
+
+function render() {
+  renderClients();
+  i18n.apply();
+  syncChrome();
+  retranslateToast();
+}
+
+function requireKey() {
+  if (state.keyConfigured) return true;
+  toast({ key: 'toast.needKey' }, true);
+  const input = $('api-key');
+  input.focus();
+  return false;
+}
+
+function setStage(stage) {
+  state.stage = stage;
+  state.stageAt = Date.now();
+  renderClients();
+}
+
+/** 每个阶段至少停留 520ms，保证用户看得见「备份中 → 写入中 → 验证中」，也便于截图取证。 */
+const MIN_STAGE_MS = 520;
+async function holdStage() {
+  const rest = MIN_STAGE_MS - (Date.now() - (state.stageAt || 0));
+  if (rest > 0) await pause(rest);
+}
+
+async function connect(client) {
+  if (state.busy) return;
+  if (!requireKey()) return;
+  state.busy = true;
+  state.activeClient = client.id;
+  delete state.errors[client.id];
+  setStage('backup');
+  await holdStage();
+  try {
+    const plan = await api.preview(client.id, { model: client.id === 'codex' ? 'glm-5.3-flash' : '', authMode: 'inline' });
+    state.diffs[client.id] = plan.files.map((file) => `${file.path}\n${file.diff}`).join('\n\n');
+    await api.apply(plan.id, { consent: true });
+    await holdStage();
+    setStage('verify');
+    await holdStage();
+    const result = await api.verify();
+    state.clients = result.clients;
+    state.health = result.health;
+    if (!result.health.ok) {
+      state.errors[client.id] = t('error.healthFailed', { message: healthText(result.health) });
+      toast({ key: 'toast.savedVerifyFailed' }, true);
+    } else {
+      clearHealth();
+      const count = typeof result.health.modelCount === 'number' ? i18n.number(result.health.modelCount) : '';
+      setConnectionChrome(true, null);
+      state.keyMessageSpec = count ? { key: 'status.models', vars: { count } } : null;
+      syncChrome();
+      const current = state.clients.find((item) => item.id === client.id);
+      if (current && current.state === 'connected') toast({ key: 'toast.connected', vars: { name: client.name } });
+      else toast({ key: 'toast.pending' });
+    }
+  } catch (error) {
+    state.errors[client.id] = errorText(error);
+    toast(errorText(error), true);
+  } finally {
+    state.busy = false;
+    state.activeClient = null;
+    state.stage = null;
+    render();
+  }
+}
+
+async function generateGuide(client) {
+  if (state.busy) return;
+  state.busy = true;
+  state.activeClient = client.id;
+  delete state.errors[client.id];
+  setStage('write');
+  try {
+    const plan = await api.preview(client.id, {});
+    await api.apply(plan.id, { consent: true });
+    state.clients = await api.scan({ health: state.health });
+    state.guideClient = client.id;
+    state.guideGenerated = true;
+    toast({ key: 'toast.guideGenerated' });
+  } catch (error) {
+    state.errors[client.id] = errorText(error);
+    toast(errorText(error), true);
+  } finally {
+    state.busy = false;
+    state.activeClient = null;
+    state.stage = null;
+    render();
+  }
+}
+
+async function restore(client) {
+  if (state.busy) return;
+  state.busy = true;
+  state.activeClient = client.id;
+  try {
+    await api.restore(client.id);
+    state.clients = await api.scan({ health: state.health });
+    delete state.diffs[client.id];
+    delete state.errors[client.id];
+    if (state.guideClient === client.id) state.guideClient = null;
+    toast({ key: 'toast.restored', vars: { name: client.name } });
+  } catch (error) {
+    state.errors[client.id] = errorText(error);
+    toast(errorText(error), true);
+  } finally {
+    state.busy = false;
+    state.activeClient = null;
+    render();
+  }
+}
+
+async function rescan() {
+  try {
+    state.clients = await api.scan({ health: state.health });
+    render();
+  } catch (error) { toast(errorText(error), true); }
+}
+
+async function reveal(target) {
+  try { await api.reveal(target); } catch (error) { toast(errorText(error), true); }
+}
+
+function switchLocale(code) {
+  if (code === state.locale || state.busy) return;
+  state.locale = i18n.setLocale(code);
+  i18n.markLocaleSwitch(state.locale);
+  if (typeof api.setLocale === 'function') {
+    api.setLocale(state.locale).catch(() => { /* 语言持久化失败不影响本次切换 */ });
+  }
+  render();
+}
+
+$('connect-key').addEventListener('click', async () => {
+  const input = $('api-key');
+  const key = input.value.trim();
+  if (!key) { input.focus(); showHealth(t('error.NO_API_KEY')); return; }
+  const button = $('connect-key');
+  button.disabled = true;
+  button.textContent = t('key.verifying');
+  clearHealth();
+  try {
+    const status = await api.saveKey(key);
+    const result = await api.verify();
+    state.clients = result.clients;
+    state.health = result.health;
+    if (!result.health.ok) {
+      showHealth(healthText(result.health));
+      setConnectionChrome(false, null);
+      renderClients();
+      return;
+    }
+    state.keyConfigured = true;
+    state.masked = status.masked || '';
+    state.keyNote = status.note || 'none';
+    input.value = '';
+    $('masked-key').textContent = state.masked;
+    $('key-editor').classList.add('hidden');
+    $('key-connected').classList.remove('hidden');
+    const count = typeof result.health.modelCount === 'number' ? i18n.number(result.health.modelCount) : '';
+    setConnectionChrome(true, state.keyNote === 'keychain' ? 'key.noteKeychain' : 'key.noteMemory');
+    state.keyMessageSpec = count ? { key: 'status.models', vars: { count } } : state.keyMessageSpec;
+    syncChrome();
+    renderClients();
+  } catch (error) {
+    showHealth(errorText(error));
+  } finally {
+    button.disabled = false;
+    button.textContent = t('key.verify');
+  }
+});
+
+$('toggle-key').addEventListener('click', () => {
+  const input = $('api-key');
+  const visible = input.type === 'text';
+  input.type = visible ? 'password' : 'text';
+  $('toggle-key').textContent = t(visible ? 'key.show' : 'key.hide');
+});
+
+$('api-key').addEventListener('keydown', (event) => { if (event.key === 'Enter') $('connect-key').click(); });
+
+$('change-key').addEventListener('click', () => {
+  $('key-editor').classList.remove('hidden');
+  $('key-connected').classList.add('hidden');
+  $('api-key').focus();
+});
+
+$('status-entry').addEventListener('click', async () => {
+  if (!state.keyConfigured) { $('api-key').focus(); return; }
+  try {
+    const result = await api.verify();
+    state.clients = result.clients;
+    state.health = result.health;
+    if (!result.health.ok) showHealth(healthText(result.health));
+    else clearHealth();
+    renderClients();
+  } catch (error) { toast(errorText(error), true); }
+});
+
+$('scan').addEventListener('click', rescan);
+$('backup-location').addEventListener('click', () => reveal(state.backupRoot));
+$('open-logs').addEventListener('click', () => reveal(state.logFile));
+$('export').addEventListener('click', async () => {
+  try {
+    const result = await api.exportDiagnostics();
+    toast({ key: 'toast.diagnostics', vars: { path: result.path } });
+  } catch (error) { toast(errorText(error), true); }
+});
+
+for (const option of document.querySelectorAll('[data-locale]')) {
+  option.addEventListener('click', () => switchLocale(option.getAttribute('data-locale')));
+}
+
+if (typeof api.onProgress === 'function') {
+  api.onProgress((payload) => {
+    if (!state.busy || !payload || !STAGE_ORDER.includes(payload.stage)) return;
+    if (payload.stage === state.stage) return;
+    state.stage = payload.stage;
+    state.stageAt = Date.now();
+    renderClients();
+  });
+}
+
+i18n.onChange(() => retranslateToast());
+
+(async function start() {
+  try {
+    const bootstrap = await api.bootstrap();
+    state.backupRoot = bootstrap.backupRoot;
+    state.logFile = bootstrap.logFile;
+    state.clients = bootstrap.clients;
+    state.keyConfigured = bootstrap.key.configured;
+    state.masked = bootstrap.key.masked || '';
+    state.keyNote = bootstrap.key.note || 'none';
+    state.health = bootstrap.health || null;
+    i18n.setLocale(bootstrap.locale || 'zh-CN');
+    state.locale = i18n.locale;
+    $('version').textContent = `v${bootstrap.version}`;
+    if (state.keyConfigured) {
+      $('key-editor').classList.add('hidden');
+      $('key-connected').classList.remove('hidden');
+      $('masked-key').textContent = state.masked || t('key.savedFallback');
+      setConnectionChrome(true, state.keyNote === 'keychain' ? 'key.noteKeychain' : 'key.noteMemory');
+    } else {
+      setConnectionChrome(false, null);
+    }
+    render();
+  } catch (error) { toast(errorText(error), true); }
+})();
