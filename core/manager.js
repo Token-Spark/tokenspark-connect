@@ -11,6 +11,7 @@ const { unifiedDiff } = require('./diff');
 const { redactSecrets, redactObject } = require('./redact');
 const { normalizeLocale, msg, stateLabels } = require('./i18n');
 const { planResidue, applyResidue } = require('./ownership');
+const { Journal } = require('./journal');
 const {
   parseDocument, serializeDocument, normalizeDocumentRoot, denormalizeDocumentRoot, applyResidueToTomlText
 } = require('./doc-io');
@@ -43,9 +44,28 @@ class ConfigManager {
     ]);
     this.plans = new Map();
     this.locks = new Map();
+    this.journal = new Journal({ stateHome: this.stateHome, now: this.now });
+    this.recovery = null;
   }
 
   get clientIds() { return [...this.adapters.keys()]; }
+
+  /** 首次扫描前先收拾未完成的事务，只做一次；结果留在 this.recovery 供界面展示。 */
+  ensureRecovered() {
+    if (this.recovery) return this.recovery;
+    try {
+      this.recovery = this.recoverPending();
+      if (this.recovery.conflicts.length > 0) {
+        this.logger.warn('config.recovery_conflict', { conflicts: this.recovery.conflicts });
+      } else if (this.recovery.rolledBack.length > 0) {
+        this.logger.warn('config.recovery_rolled_back', { rolledBack: this.recovery.rolledBack.map((row) => row.clientId) });
+      }
+    } catch (error) {
+      this.logger.error('config.recovery_failed', { error: publicError(error) });
+      this.recovery = { completed: [], rolledBack: [], conflicts: [], skipped: [], failed: publicError(error).message };
+    }
+    return this.recovery;
+  }
 
   get locale() { return this.context.locale; }
 
@@ -67,6 +87,7 @@ class ConfigManager {
   }
 
   scan({ health = null } = {}) {
+    this.ensureRecovered();
     return this.clientIds.map((id) => {
       try { return this.adapter(id).detect({ health }); }
       catch (error) {
@@ -139,13 +160,24 @@ class ConfigManager {
       if (typeof onStage === 'function') onStage('backup');
       const backup = this.createBackup(plan);
       if (typeof onStage === 'function') onStage('write');
+      // 先落事务日志再动文件：万一写到一半进程没了，下次启动能照日志收拾干净。
+      const journalId = this.journal.begin({
+        backupId: backup.id,
+        clientId: plan.clientId,
+        entries: backup.manifest.entries.map((entry) => ({
+          path: entry.path, existed: entry.existed, backupFile: entry.backupFile,
+          beforeHash: entry.beforeHash, afterHash: entry.afterHash
+        }))
+      });
       const written = [];
       try {
         for (const change of plan.changes) {
           atomicWrite(change.path, change.after, { mode: 0o600 });
           written.push(change);
         }
+        this.journal.mark(journalId, 'written');
         this.writeManifest({ ...backup.manifest, status: 'applied', appliedAt: new Date().toISOString() });
+        this.journal.finish(journalId);
         this.logger.info('config.applied', { clientId: plan.clientId, backupId: backup.id, files: written.map((change) => change.path) });
         return { ok: true, backupId: backup.id, backupDir: backup.dir, files: written.map((change) => change.path) };
       } catch (error) {
@@ -156,11 +188,88 @@ class ConfigManager {
             else removeFile(change.path);
           } catch (rollbackError) { rollbackErrors.push(`${change.path}: ${rollbackError.message}`); }
         }
+        this.journal.finish(journalId);
         this.writeManifest({ ...backup.manifest, status: 'failed', error: publicError(error).message, rollbackErrors });
         this.logger.error('config.apply_failed', { clientId: plan.clientId, backupId: backup.id, error: publicError(error), rollbackErrors });
         throw new ConnectError('APPLY_ROLLED_BACK', `应用失败，已回滚本次写入：${publicError(error).message}`, { backupId: backup.id, rollbackErrors });
       }
     });
+  }
+
+  /**
+   * 收拾上次没走完的写入。判定顺序：
+   *  1) 所有文件都等于目标哈希 → 其实已经写完，只补清单状态；
+   *  2) 所有文件都还是原样 → 什么都没落地，标 aborted；
+   *  3) 出现既不是原样也不是目标的哈希 → 有人在中间动过，报冲突，绝不覆盖；
+   *  4) 其余（写了一半）→ 把我们写进去的退回去。
+   */
+  recoverPending() {
+    const report = { completed: [], rolledBack: [], conflicts: [], skipped: [] };
+    const { records, broken } = this.journal.list();
+    for (const item of broken) report.skipped.push(item);
+
+    for (const record of records) {
+      let manifest = null;
+      try { manifest = this.readManifest(record.backupId); } catch { manifest = null; }
+      const state = record.entries.map((entry) => {
+        const snapshot = readSnapshot(entry.path);
+        const currentHash = snapshot.exists ? snapshot.hash : null;
+        let verdict = 'unknown';
+        if (currentHash !== null && entry.afterHash && currentHash === entry.afterHash) verdict = 'after';
+        else if (currentHash !== null && entry.beforeHash && currentHash === entry.beforeHash) verdict = 'before';
+        else if (currentHash === null && !entry.existed) verdict = 'before';
+        return { entry, snapshot, verdict };
+      });
+
+      const settleManifest = (status) => {
+        if (!manifest) return;
+        try { this.writeManifest({ ...manifest, status, recoveredAt: new Date(this.now()).toISOString() }); } catch { /* 清单写不了不阻塞恢复 */ }
+      };
+
+      if (state.every((row) => row.verdict === 'after')) {
+        settleManifest('applied');
+        this.journal.finish(record.id);
+        report.completed.push({ id: record.id, clientId: record.clientId, backupId: record.backupId });
+        continue;
+      }
+      if (state.every((row) => row.verdict === 'before')) {
+        settleManifest('aborted');
+        this.journal.finish(record.id);
+        report.completed.push({ id: record.id, clientId: record.clientId, backupId: record.backupId, noop: true });
+        continue;
+      }
+      const unknown = state.filter((row) => row.verdict === 'unknown');
+      if (unknown.length > 0) {
+        settleManifest('conflict');
+        this.journal.finish(record.id);
+        report.conflicts.push({
+          id: record.id, clientId: record.clientId, backupId: record.backupId,
+          files: unknown.map((row) => row.entry.path)
+        });
+        continue;
+      }
+      const restored = [];
+      const failed = [];
+      for (const row of state) {
+        if (row.verdict !== 'after') continue;
+        try {
+          if (row.entry.existed) {
+            const backupFile = path.join(this.stateHome, 'backups', record.backupId, row.entry.backupFile);
+            const original = readSnapshot(backupFile, { allowMissing: false });
+            atomicWrite(row.entry.path, original.content, { mode: 0o600 });
+          } else {
+            removeFile(row.entry.path);
+          }
+          restored.push(row.entry.path);
+        } catch (error) {
+          failed.push(`${row.entry.path}: ${publicError(error).message}`);
+        }
+      }
+      settleManifest(failed.length > 0 ? 'rollback_incomplete' : 'rolled_back');
+      this.journal.finish(record.id);
+      report.rolledBack.push({ id: record.id, clientId: record.clientId, backupId: record.backupId, restored, failed });
+    }
+    return report;
   }
 
   createBackup(plan) {
