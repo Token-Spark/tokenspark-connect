@@ -7,6 +7,7 @@ const { msg, normalizeLocale } = require('../i18n');
 const { ConnectError, publicError } = require('../errors');
 const { parseJson, defaultCommandExists, anyPathExists, baseResult } = require('./base');
 const { assertRespected, collectLedger } = require('../ownership');
+const { envConflicts } = require('../env-checker');
 
 function parseToml(content, filePath) {
   if (!content.trim()) return {};
@@ -77,6 +78,9 @@ class CodexAdapter {
       const parsed = snapshot.exists ? parseToml(snapshot.content, config) : {};
       const auth = this.inspectAuth(parsed);
       result.warnings.push(...auth.warnings);
+      for (const conflict of envConflicts(this.id, this.context.env, { authMode: (parsed.model_providers && parsed.model_providers.tokenspark && parsed.model_providers.tokenspark.env_key) ? 'env' : 'inline' })) {
+        result.warnings.push(msg(this.locale, conflict.kind === 'missing' ? 'warn.env.missing' : 'warn.env.conflict', { variable: conflict.variable }));
+      }
       const provider = parsed.model_providers && parsed.model_providers.tokenspark;
       const currentBase = provider && normalizeBaseUrl(provider.base_url);
       const expectedBase = normalizeBaseUrl(this.context.apiBaseUrl);

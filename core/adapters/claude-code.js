@@ -6,6 +6,7 @@ const { msg, normalizeLocale } = require('../i18n');
 const { publicError } = require('../errors');
 const { parseJson, serializeJson, defaultCommandExists, anyPathExists, baseResult } = require('./base');
 const { assertRespected, collectLedger } = require('../ownership');
+const { envConflicts } = require('../env-checker');
 
 const CONFLICTING_ENV = ['ANTHROPIC_API_KEY', 'CLAUDE_CODE_USE_BEDROCK', 'CLAUDE_CODE_USE_VERTEX', 'CLAUDE_CODE_USE_FOUNDRY'];
 
@@ -48,11 +49,22 @@ class ClaudeCodeAdapter {
       result.state = STATES.ERROR;
       result.warnings.push(publicError(error).message);
     }
+    result.warnings.push(...this.envWarnings());
     result.stateLabel = this.stateLabel(result.state);
     result.canApply = result.installed;
     result.verified = health;
     return result;
   }
+
+  /** 环境变量里同名的键会盖过 settings.json，先说清楚，别让用户以为是配置写错了。 */
+  envWarnings() {
+    return envConflicts(this.id, this.context.env).map((conflict) => msg(
+      this.locale,
+      conflict.reason === 'related' ? 'warn.env.related' : 'warn.env.conflict',
+      { variable: conflict.variable }
+    ));
+  }
+
   buildChanges({ apiKey, model = '' }) {
     if (!apiKey) throw new (require('../errors').ConnectError)('NO_API_KEY', 'Claude Code 接入需要 API Key。');
     const { settings } = this.paths();

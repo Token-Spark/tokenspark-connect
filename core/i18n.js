@@ -15,6 +15,9 @@ const CATALOG = Object.freeze({
     'state.unverified_provider': '待真机验证',
 
     'warn.claude.consent': 'API Key 将写入 Claude Code 的 settings.json；POSIX 权限设为 0600；Windows 使用当前用户配置目录 ACL。应用内保存的副本使用系统钥匙串加密。',
+    'warn.env.conflict': '你的环境里还设着 {variable}，它可能盖过配置文件里的设置，导致请求走到别的通道。建议先在终端里清掉再重启客户端。',
+    'warn.env.related': '环境里还有 {variable}，如果不是你刻意设的，建议一并清掉，避免和本工具的配置互相干扰。',
+    'warn.env.missing': '当前选用「环境变量」方式提供 Key，但 {variable} 没有设置，客户端会因此报鉴权失败。请在启动客户端的终端里先设置它。',
     'warn.claude.conflict': '将移除 ANTHROPIC_API_KEY 与 Bedrock / Vertex / Foundry 开关（不是置空），避免请求被其他通道接管；原值记入备份清单，可用「按归属还原」放回。',
     'warn.claude.missingToken': 'ANTHROPIC_BASE_URL 已指向 TokenSpark，但缺少 ANTHROPIC_AUTH_TOKEN。',
     'warn.codex.storeFile': 'cli_auth_credentials_store={store}：Codex 会使用文件保存凭据。本工具不自动迁移现有登录态。',
@@ -71,6 +74,9 @@ const CATALOG = Object.freeze({
     'state.unverified_provider': 'Awaiting device verification',
 
     'warn.claude.consent': 'The API key will be written to Claude Code settings.json (0600 on POSIX; current-user ACL on Windows). The copy kept inside the app is encrypted with the system keychain.',
+    'warn.env.conflict': '{variable} is also set in your environment. It can override the config file and send requests to another channel; clear it and restart the client.',
+    'warn.env.related': '{variable} is also set. If you did not set it on purpose, clear it so it cannot interfere with this config.',
+    'warn.env.missing': 'You chose the environment-variable auth mode, but {variable} is not set, so the client will fail authentication. Set it in the terminal that starts the client.',
     'warn.claude.conflict': 'ANTHROPIC_API_KEY and the Bedrock / Vertex / Foundry switches are removed (not blanked) so another channel cannot take over requests. Their previous values are recorded in the backup ledger and can be restored with ownership-scoped restore.',
     'warn.claude.missingToken': 'ANTHROPIC_BASE_URL already points to TokenSpark, but ANTHROPIC_AUTH_TOKEN is missing.',
     'warn.codex.storeFile': 'cli_auth_credentials_store={store}: Codex will keep credentials in a file. This tool does not migrate an existing login.',

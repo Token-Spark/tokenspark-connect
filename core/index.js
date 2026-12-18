@@ -11,6 +11,8 @@ const { createServer: createMcpServer } = require('./mcp/http-server.cjs');
 const { DEFAULT_WORKBUDDY_MODEL } = (() => ({ DEFAULT_WORKBUDDY_MODEL: require('./adapters/workbuddy').DEFAULT_MODEL_ID }))();
 
 module.exports = {
+  envConflicts,
+  Journal,
   ConfigManager, verifyHealth, dryRunSelfCheck, Logger,
   STATES, STATE_LABELS, stateLabel, DEFAULT_API_BASE_URL, DEFAULT_MCP_URL,
   normalizeLocale, msg, stateLabels,
