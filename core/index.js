@@ -8,6 +8,8 @@ const { resolveStateHome } = require('./paths');
 const { ConnectError, publicError } = require('./errors');
 const { validateMcpUrl } = require('./mcp/url');
 const { createServer: createMcpServer } = require('./mcp/http-server.cjs');
+const { envConflicts } = require('./env-checker');
+const { Journal } = require('./journal');
 const { DEFAULT_WORKBUDDY_MODEL } = (() => ({ DEFAULT_WORKBUDDY_MODEL: require('./adapters/workbuddy').DEFAULT_MODEL_ID }))();
 
 module.exports = {

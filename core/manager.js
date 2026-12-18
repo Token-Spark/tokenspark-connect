@@ -272,6 +272,21 @@ class ConfigManager {
     return report;
   }
 
+  /** 某个路径是否已经有原始备份（用户接入前的样子），用来决定这次的备份是否算「首写」。 */
+  hasPristineBackup(clientId, filePath) {
+    const root = path.join(this.stateHome, 'backups');
+    if (!fs.existsSync(root)) return false;
+    for (const id of fs.readdirSync(root)) {
+      try {
+        const manifest = this.readManifest(id);
+        if (manifest.clientId !== clientId) continue;
+        if (!manifest.pristine) continue;
+        if (manifest.entries.some((entry) => entry.path === filePath && entry.pristine)) return true;
+      } catch { /* 坏备份不参与判定 */ }
+    }
+    return false;
+  }
+
   createBackup(plan) {
     const id = `${new Date(this.now()).toISOString().replace(/[:.]/g, '-')}-${crypto.randomUUID().slice(0, 8)}`;
     const dir = path.join(this.stateHome, 'backups', id);
@@ -279,9 +294,11 @@ class ConfigManager {
     const entries = plan.changes.map((change, index) => {
       const backupFile = path.join(dir, `${String(index).padStart(3, '0')}.before`);
       if (change.before.exists) atomicWrite(backupFile, change.before.content, { mode: 0o600 });
+      const pristine = !this.hasPristineBackup(plan.clientId, change.path);
       return {
         path: change.path,
         kind: change.kind || 'json',
+        pristine,
         existed: change.before.exists,
         backupFile: change.before.exists ? path.basename(backupFile) : null,
         beforeHash: change.before.hash,
@@ -290,7 +307,10 @@ class ConfigManager {
     });
     const manifest = {
       schema: 'tokenspark.backup/v1', id, clientId: plan.clientId, planId: plan.id,
-      createdAt: new Date(this.now()).toISOString(), status: 'pending', entries,
+      createdAt: new Date(this.now()).toISOString(), status: 'pending',
+      // 原始备份（用户接入前的样子）要永久保留，清理逻辑绕着它走。
+      pristine: entries.some((entry) => entry.pristine === true),
+      entries,
       ownership: plan.ownership
         ? { clientId: plan.ownership.clientId || plan.clientId, ...plan.ownership.ledger }
         : null
@@ -298,6 +318,45 @@ class ConfigManager {
     const backup = { id, dir, manifest };
     this.writeManifest(manifest);
     return backup;
+  }
+
+  /**
+   * 滚动清理备份。两条红线：
+   *  1) 原始备份（pristine）永不删除；
+   *  2) 每个客户端最新一份永不删除。
+   * 只动 status==='applied' 的，其余交给 recoverPending 判断。
+   */
+  pruneBackups({ keep = 10 } = {}) {
+    const root = path.join(this.stateHome, 'backups');
+    const result = { removed: [], kept: [] };
+    if (!fs.existsSync(root)) return result;
+    const byClient = new Map();
+    for (const id of fs.readdirSync(root)) {
+      let manifest;
+      try { manifest = this.readManifest(id); } catch { result.kept.push(id); continue; }
+      if (manifest.status !== 'applied') { result.kept.push(id); continue; }
+      const list = byClient.get(manifest.clientId) || [];
+      list.push({ id, manifest });
+      byClient.set(manifest.clientId, list);
+    }
+    for (const list of byClient.values()) {
+      list.sort((left, right) => String(right.manifest.createdAt).localeCompare(String(left.manifest.createdAt)));
+      list.forEach((item, index) => {
+        const protectedByAge = index < keep;
+        const protectedBecauseNewest = index === 0;
+        if (protectedByAge || protectedBecauseNewest || item.manifest.pristine) {
+          result.kept.push(item.id);
+          return;
+        }
+        try {
+          fs.rmSync(path.join(root, item.id), { recursive: true, force: true });
+          result.removed.push(item.id);
+        } catch {
+          result.kept.push(item.id);
+        }
+      });
+    }
+    return result;
   }
 
   manifestPath(backupId) {
