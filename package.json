@@ -19,7 +19,11 @@
     "dist:mac": "npm run build && electron-builder --mac dmg zip --arm64 --x64",
     "cli": "node ./cli.js",
     "test:gui": "node scripts/gui-e2e.js",
-    "test:ui": "node scripts/ui-one-click.js"
+    "test:ui": "node scripts/ui-one-click.js",
+    "verify:snapshot": "node scripts/verify-effect.cjs snapshot",
+    "verify:diff": "node scripts/verify-effect.cjs diff",
+    "verify:live": "node scripts/verify-effect.cjs live",
+    "verify:all": "node scripts/verify-effect.cjs all"
   },
   "dependencies": {
     "@iarna/toml": "2.2.5"
@@ -42,7 +46,8 @@
       "core/**/*",
       "cli.js",
       "package.json",
-      "assets/**/*"
+      "assets/**/*",
+      "!assets/brand-source.png"
     ],
     "directories": {
       "output": "release"

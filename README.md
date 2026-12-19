@@ -156,6 +156,25 @@ TOKENSPARK_API_KEY='你的Key' node cli.js verify
 node cli.js restore --client claude-code
 ```
 
+### 验证「一键接入」是否真的生效
+
+界面显示「已接入」只是前端状态，下面的工具分三层给出实证：磁盘文件是否改写、写进去的配置能否真实调用模型。
+
+```bash
+# 1) 点击前：记录各客户端配置文件的 SHA-256（只存哈希和脱敏摘要，不存明文 Key）
+npm run verify:snapshot
+
+# 2) 到界面上点「一键接入」
+
+# 3) 点击后：对比快照，报告哪些文件被改写、新增了哪个条目（Key 脱敏）
+npm run verify:diff
+
+# 4) 用配置里真实的 base_url 和 Key 发一次模型请求，验证端到端可用
+npm run verify:live -- workbuddy     # 参数：claude-code / codex / workbuddy
+```
+
+第 4 步返回 `HTTP 200` 且模型回复 `PONG`，即证明写进配置文件的地址与 Key 真实可用。ChatGPT 无本地配置文件可写（MCP 连接器在网页版完成），因此不在快照对比范围内。
+
 ## 6. Windows / macOS 打包
 
 ```bash

@@ -2,13 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { fixture, write, claudePath, codexPath, KEY } = require('./helpers');
-
-// Windows 的 fs.chmod 不实现 POSIX 权限位（README §7 已记录），只在本机校验语义。
-function assertConfidentialMode(file, expected) {
-  if (process.platform === 'win32') return;
-  assert.equal(fs.statSync(file).mode & 0o777, expected);
-}
+const { fixture, write, assertConfidentialMode, claudePath, codexPath, KEY } = require('./helpers');
 
 test('预览 diff 脱敏；应用前备份，原子写入与 0600 权限', async (t) => {
   const { manager, env } = fixture(t);

@@ -37,7 +37,7 @@ button:focus-visible, input:focus-visible, summary:focus-visible {
 /* ---- topbar ---- */
 .topbar { height: 44px; display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
 .brand-block { display: flex; align-items: center; gap: 11px; min-width: 0; }
-.brand-mark { width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; background: var(--primary-bg); color: var(--primary-fg); font-size: 12px; font-weight: 700; letter-spacing: .3px; }
+.brand-mark { flex: 0 0 auto; width: 32px; height: 32px; border-radius: 9px; object-fit: contain; background: var(--primary-bg); }
 .brand-copy { min-width: 0; }
 h1 { margin: 0 0 3px; font-size: 16px; line-height: 1.2; letter-spacing: -.2px; font-weight: 650; }
 .brand-copy p { margin: 0; font-size: 12px; line-height: 16px; color: var(--text-soft); }

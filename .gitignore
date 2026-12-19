@@ -4,6 +4,7 @@ dist/
 out/
 release/
 release-nsis/
+release-logo/
 coverage/
 *.tsbuildinfo
 
@@ -22,6 +23,7 @@ coverage/
 logs/
 .tokenspark/
 backups/
+verify/
 *.bak
 TokenSpark-诊断-*.json
 

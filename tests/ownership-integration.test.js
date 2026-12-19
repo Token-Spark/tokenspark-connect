@@ -6,7 +6,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { fixture, write, claudePath, codexPath, workbuddyPath, KEY } = require('./helpers');
+const { fixture, write, assertConfidentialMode, claudePath, codexPath, workbuddyPath, KEY } = require('./helpers');
 
 test('Claude：用户的 permissions / hooks / statusLine / 自定义 env 一字不动', async (t) => {
   const { manager, env } = fixture(t);
@@ -40,7 +40,7 @@ test('Claude：用户的 permissions / hooks / statusLine / 自定义 env 一字
   assert.equal(manifest.ownership.removed['env.ANTHROPIC_API_KEY'], 'sk-user-own-key');
   // 清单里只能有 Key 的用途记录，不能把 Key 明文写进可被随手分享的文件……这里要落盘，
   // 因为还原需要它；但文件权限必须是 0600，且不能被导出诊断。
-  assert.equal(fs.statSync(path.join(applied.backupDir, 'manifest.json')).mode & 0o777, 0o600);
+  assertConfidentialMode(path.join(applied.backupDir, 'manifest.json'), 0o600);
 });
 
 test('Claude：按归属还原只清我们的键，保留用户接入后的新编辑', async (t) => {
