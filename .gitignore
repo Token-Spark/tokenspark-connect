@@ -5,6 +5,7 @@ out/
 release/
 release-nsis/
 release-logo/
+release-*/
 coverage/
 *.tsbuildinfo
 
