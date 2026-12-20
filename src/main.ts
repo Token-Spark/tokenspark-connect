@@ -130,7 +130,7 @@ function registerIpc() {
       key: { ...status, masked: maskKeyOf(key) },
       clients: manager.scan(),
       limits: {
-        chatgpt: 'mcp_required',
+        chatgpt: 'config_write',
         workbuddy: 'config_write'
       }
     };

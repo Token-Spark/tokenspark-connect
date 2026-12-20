@@ -144,7 +144,7 @@ test('WorkBuddy：指向他处与旧版 ~/.codebuddy 兼容识别', async (t) =>
   assert.ok(legacy.warnings.some((warning) => warning.includes('.codebuddy')));
 });
 
-test('ChatGPT：只生成参考文件，永远不因 API 健康检查变成已接入', async (t) => {
+test('ChatGPT：桌面端共用 config.toml 一键写入，写盘后仍需重启、永不假装已接入', async (t) => {
   const { manager, env, root } = fixture(t);
   const exe = path.join(root, 'LocalAppData', 'Microsoft', 'WindowsApps', 'ChatGPT.exe');
   // 让候选路径在 win32 语义下命中；路径内容只是检测 fixture。
@@ -152,12 +152,15 @@ test('ChatGPT：只生成参考文件，永远不因 API 健康检查变成已�
   write(exe, 'fixture');
   const before = manager.scan({ health: { ok: true } }).find((c) => c.id === 'chatgpt');
   assert.equal(before.state, STATES.UNCONFIGURED);
-  const plan = manager.preview('chatgpt', {});
-  await manager.apply(plan.id, { consent: false });
+  assert.equal(before.desktop, true);
+  const plan = manager.preview('chatgpt', { apiKey: KEY, model: 'glm-5.3-flash' });
+  await manager.apply(plan.id, { consent: true });
   const after = manager.scan({ health: { ok: true } }).find((c) => c.id === 'chatgpt');
   assert.equal(after.state, STATES.PENDING);
   assert.notEqual(after.state, STATES.CONNECTED);
-  assert.equal(after.capability, 'mcp_only');
-  assert.ok(after.warnings.some((warning) => warning.includes('base_url') || warning.includes('自定义 API 地址')));
+  assert.equal(after.capability, 'config_write');
+  assert.ok(after.warnings.some((warning) => warning.includes('再启动') || warning.includes('重启')));
+  assert.ok(fs.readFileSync(codexPath(env), 'utf8').includes('api_key_model_discovery = true'));
+  // 桌面程序本体文件不能被改动。
   assert.equal(fs.readFileSync(exe, 'utf8'), 'fixture');
 });

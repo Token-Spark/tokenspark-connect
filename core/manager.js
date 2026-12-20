@@ -99,7 +99,7 @@ class ConfigManager {
     });
   }
 
-  /** ChatGPT 只有 MCP 一条路：这里生成“能一键复制的那部分”，不写任何 ChatGPT 文件。 */
+  /** 网页版 ChatGPT 兜底：生成能一键复制的 MCP 字段，不写任何 ChatGPT 文件。桌面端的一键接入走 preview/apply。 */
   chatgptGuide() {
     return this.adapter('chatgpt').guide({
       mcpUrl: this.context.mcpUrl,
@@ -110,7 +110,7 @@ class ConfigManager {
   preview(clientId, options = {}) {
     const adapter = this.adapter(clientId);
     const detected = adapter.detect({ health: null });
-    if (!detected.installed && clientId !== 'chatgpt') {
+    if (!detected.installed) {
       throw new ConnectError('CLIENT_NOT_INSTALLED', `未检测到 ${detected.name}。请先安装客户端，再执行一键接入。`);
     }
     if (options.apiKey) this.logger.addSecret(options.apiKey);

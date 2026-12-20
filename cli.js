@@ -30,14 +30,14 @@ async function main() {
   if (command === 'preview') {
     const client = argument('client');
     if (!client) throw new Error('缺少 --client');
-    output(manager.preview(client, { apiKey, model: argument('model', client === 'codex' ? 'glm-5.3-flash' : ''), authMode: argument('auth-mode', 'inline'), mcpUrl }));
+    output(manager.preview(client, { apiKey, model: argument('model', (client === 'codex' || client === 'chatgpt') ? 'glm-5.3-flash' : ''), authMode: argument('auth-mode', 'inline'), mcpUrl }));
     return;
   }
   if (command === 'apply') {
     const client = argument('client');
     if (!client) throw new Error('缺少 --client');
     if (!has('yes')) throw new Error('apply 会先在本进程生成预览；确认写入请添加 --yes。CLI 不持久化 Key，请用 TOKENSPARK_API_KEY 环境变量传入。');
-    const plan = manager.preview(client, { apiKey, model: argument('model', client === 'codex' ? 'glm-5.3-flash' : ''), authMode: argument('auth-mode', 'inline'), mcpUrl });
+    const plan = manager.preview(client, { apiKey, model: argument('model', (client === 'codex' || client === 'chatgpt') ? 'glm-5.3-flash' : ''), authMode: argument('auth-mode', 'inline'), mcpUrl });
     output(plan);
     output(await manager.apply(plan.id, { consent: has('yes') }));
     return;

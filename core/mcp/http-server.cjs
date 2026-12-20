@@ -16,7 +16,7 @@ const http = require('node:http');
 const crypto = require('node:crypto');
 
 const PROTOCOL_VERSION = '2025-06-18';
-const SERVER_INFO = { name: 'tokenspark-mcp', version: '0.1.3' };
+const SERVER_INFO = { name: 'tokenspark-mcp', version: '0.1.4' };
 const MAX_BODY_BYTES = 1024 * 1024;
 
 const TOOLS = [

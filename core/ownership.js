@@ -19,6 +19,8 @@
 const OWNED_TOP_KEYS = Object.freeze({
   'claude-code': Object.freeze(['model']),
   codex: Object.freeze(['model_provider', 'model', 'review_model', 'openai_base_url', 'base_url', 'wire_api']),
+  // ChatGPT 桌面端与 Codex 共用 ~/.codex/config.toml；顶层写 model_provider/model。
+  chatgpt: Object.freeze(['model_provider', 'model']),
   workbuddy: Object.freeze([])
 });
 
@@ -47,6 +49,17 @@ const SPECS = Object.freeze({
     ownedTopKeys: OWNED_TOP_KEYS.codex,
     // 只拥有我们自己那一节；别的 provider 段（openai / azure / 用户自建）不归我们。
     ownedTables: Object.freeze([Object.freeze(['model_providers', 'tokenspark'])])
+  }),
+  // ChatGPT 桌面端（内置 Codex）与 Codex 共用同一份 config.toml：拥有同一张 provider 表，
+  // 外加桌面端模型选择器需要的 [features] api_key_model_discovery 那一个键。
+  chatgpt: Object.freeze({
+    id: 'chatgpt',
+    format: 'toml',
+    ownedTopKeys: OWNED_TOP_KEYS.chatgpt,
+    ownedTables: Object.freeze([
+      Object.freeze(['model_providers', 'tokenspark']),
+      Object.freeze(['features', 'api_key_model_discovery'])
+    ])
   }),
   workbuddy: Object.freeze({
     id: 'workbuddy',

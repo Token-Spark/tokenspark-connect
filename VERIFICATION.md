@@ -266,7 +266,7 @@ curl -o /dev/null -w "%{http_code}" https://api.github.com/repos/octocat/Hello-W
 - `codex exec` 的 `model_catalog_url` 元数据告警未修（属服务端契约问题）。
 - 多语种未覆盖法语/日语等；`Intl` 仅用于数字与日期，未做复数规则。
 
-## 9. 0.1.3：WorkBuddy 一键写入 / ChatGPT 需 MCP 的实测依据
+## 9. 0.1.3：WorkBuddy 一键写入 / ChatGPT MCP 兜底的实测依据（0.1.4 起 ChatGPT 桌面端多一条 config 写入路径，见 §11）
 
 ### 9.1 WorkBuddy：可写盘，因此做成一键
 - 官方文档《模型配置》写明「自定义模型的参数（含 API Key）只保存在本地 `workbuddy/models.json`」，并承认第三方工具直接写该文件的场景。
@@ -277,14 +277,15 @@ curl -o /dev/null -w "%{http_code}" https://api.github.com/repos/octocat/Hello-W
 - **未验证项**：本轮没有 Windows 真机（`WINDOWS-WORKSTA` 离线），`models.json` 字段是在官方 schema + 社区实测基础上实现，未见真机样本；「重启后模型出现在 WorkBuddy 列表」这一步需要人工确认。
 - **状态不造假**：即使 API 健康检查通过，WorkBuddy 也只显示「已写入 · 需重启」，因为工具读不到它的运行时状态，不能声称「已接入」。
 
-### 9.2 ChatGPT：没有 base_url 入口，只做「生成 + 复制 + 公网暴露」
-- 自定义接入入口只有 MCP 连接器（网页版 Plugins → `+` → Add custom MCP server，填 Server URL 或 Tunnel，需公网 HTTPS）：https://attach.w3cschool.cn/openai_api/openai_api-docs-custom-mcp-server.html
-- 因此卡片标注「需 MCP」，按钮是「生成并复制 MCP 配置」，不走写入流程；`core/adapters/chatgpt.js` 只在本工具目录生成参考文件，不碰 ChatGPT 任何文件。
+### 9.2 ChatGPT 网页版：没有 base_url 入口，只做「生成 + 复制 + 公网暴露」
+- 网页版的自定义接入入口只有 MCP 连接器（Plugins → `+` → Add custom MCP server，填 Server URL 或 Tunnel，需公网 HTTPS）：https://attach.w3cschool.cn/openai_api/openai_api-docs-custom-mcp-server.html
+- 卡片上的「生成并复制 MCP 配置」次要入口只生成字段与步骤，不写入任何 ChatGPT 文件。
 - 兜底：`core/mcp/http-server.cjs` + `npx tokenspark-connect chatgpt-serve` 把 TokenSpark 包成本地 MCP（随机 connector token，Key 不进公网），再用 `cloudflared tunnel` 暴露；已用真实 HTTP 往返测通 initialize / tools/list / tools/call 与 401。
-- **做不到的部分**：无法在 ChatGPT 里自动添加连接器（需要登录态 + 网页 UI），也无法让它使用 TokenSpark 作为默认模型 API。
+- **做不到的部分**：无法在网页版里自动添加连接器（需要登录态 + 网页 UI）。
+- **口径修正（0.1.4）**：§9.2 写于 ChatGPT 桌面端尚未整合 Codex 的阶段。桌面端现在读取 `~/.codex/config.toml`，已新增一键写入路径，见 §11；本节的「没有 base_url 入口」只适用于网页版。
 
 ### 9.3 能力差异在界面上是显式的
-- 每张卡底部有徽标：`一键写入`（Claude Code / Codex / WorkBuddy）与 `需 MCP`（ChatGPT），截图 `artifacts/screenshots/01_四卡能力徽标.png`、`02_ChatGPT_需MCP_生成并复制.png`、`03_英文能力徽标.png`、`04_WorkBuddy_已写入_需重启.png`（由 `scripts/ui-cards.js` 通过 CDP 真实点击后截取，两阶段：first / written，结果写在同目录 `ui-cards-first.json`、`ui-cards-written.json`）。
+- 0.1.3 当时每张卡底部徽标为 `一键写入`（Claude Code / Codex / WorkBuddy）与 `需 MCP`（ChatGPT），截图 `artifacts/screenshots/01_四卡能力徽标.png`、`02_ChatGPT_需MCP_生成并复制.png`、`03_英文能力徽标.png`、`04_WorkBuddy_已写入_需重启.png`（由 `scripts/ui-cards.js` 通过 CDP 真实点击后截取，两阶段：first / written，结果写在同目录 `ui-cards-first.json`、`ui-cards-written.json`）。0.1.4 起 ChatGPT 卡改为 `一键写入`，网页版 MCP 收进次要入口。
 - 04 的现场是：隔离 HOME 预置一份含第三方模型的 `~/.workbuddy/models.json`，用 `cli.js apply --client workbuddy --yes` 写入（Key 用占位值 `sk-ui-placeholder-not-real`，仅存在于该临时目录），启动应用后卡片显示「已写入 · 需重启」+ 可展开警告 + 「还原」按钮，断言 `notClaimedConnected: true`（文案里不含"已接入"）。
 - 0.1.2 的真实 Key 截图保留在 `artifacts/screenshots/0.1.2/`（含 `已接入 · 验证通过`）；0.1.3 这轮不再复用 Key，所以没有重拍"已接入"态。
 
@@ -319,3 +320,32 @@ curl -o /dev/null -w "%{http_code}" https://api.github.com/repos/octocat/Hello-W
 - 本机宿主环境带 `ELECTRON_RUN_AS_NODE=1` 与 `NODE_OPTIONS=--require ...node-language-shim.cjs`，直接跑 `npm start` / `npm run pack` 会分别「起不来 GUI」和卡在解包；验证时清掉这两个变量，并用 `ELECTRON_MIRROR` / `ELECTRON_BUILDER_BINARIES_MIRROR` 与 `--config.electronDist=node_modules/electron/dist` 指向已下载的 Electron。这是宿主环境限制，不是应用代码问题。
 - 仍需人工确认：完全退出 WorkBuddy（含托盘）再启动后，下拉列表出现 `TokenSpark · glm-5.3-flash`；ChatGPT 网页 `Add custom MCP server` 需登录态手工操作；公网 HTTPS 隧道未验证（本机无 `cloudflared`）。
 - 未对真实用户目录做还原操作；还原能力由自动化测试覆盖。原有 2 个模型的 Key 未被改动。
+
+## 11. 0.1.4：ChatGPT 桌面端一键写入 config.toml 的依据与边界
+
+### 11.1 事实依据（为什么桌面端「有可写配置」）
+- 模力方舟《ChatGPT 桌面端》官方集成文档：https://ai.gitee.com/docs/integrations/Development-Tools/chatgpt
+  - 原文：「ChatGPT 桌面端（原独立的 Codex Desktop 现已整合至此）支持通过配置自定义模型提供商」；「ChatGPT 桌面端内置的 Codex 模式沿用 `~/.codex/config.toml` 作为配置文件。若设置了 `CODEX_HOME` 环境变量，请编辑该目录下的 `config.toml`」。
+  - 明确要求 `[features] api_key_model_discovery = true`：「在桌面端模型选择器中自动拉取服务端模型列表」。
+  - 配置模板字段：`model` / `model_provider` 顶层、`name` / `base_url` / `wire_api="responses"` / `model_catalog_url`（完整含 `/models`）/ `experimental_bearer_token`。
+- 多家兼容网关的 Codex / ChatGPT 桌面端接入文档一致：共用 `~/.codex/config.toml`、`wire_api="responses"`、Bearer Token 鉴权、改完要完全退出重启。例如 https://noedge.org/blog/how-to-configure-third-party-models-in-codex-desktop-chatgpt
+- 结论：0.1.3 「ChatGPT 没有可写配置」的判断**只对网页版成立**；桌面端与 Codex 共用配置，做成一键写入是事实支持的。
+
+### 11.2 实现要点
+- `core/adapters/chatgpt.js`：capability 改为 `config_write`；`paths()` 指向 `codexHome()/config.toml`；检测读 TOML 判断 provider / base_url / 凭据 / `[features]` 开关；`buildChanges()` 复用 `buildCodexToml()` 再 `setTableEntry()` 补 `[features] api_key_model_discovery=true`。
+- 写入守卫：只动顶层 `model_provider` / `model`、`model_providers.tokenspark` 整表、`features.api_key_model_discovery` 一个键；用户的其它 provider 段、其它 feature 开关逐字节保留。归属表 `chatgpt` 在 `core/ownership.js` 登记。
+- 新增 `core/toml-patch.js` 的 `setTableEntry` / `removeTableEntry`；`core/doc-io.js` 的 `applyResidueToTomlText` 支持「表内单键」删除，归属还原不会误删整个 `[features]` 表。
+- 检测命中桌面程序、Codex CLI 或配置目录即认为可写；写盘后状态停在 `tokenspark_pending` /「已写入 · 需重启」，即使 API 健康检查通过也不标「已接入」（读不到桌面端运行时状态）。
+- 网页版 MCP 生成 + 复制保留为卡片次要入口，`chatgpt-serve` 本地兜底不变。
+- `scripts/verify-effect.cjs` 把 `chatgpt` 列入客户端；因与 Codex 共用 `config.toml`，快照按路径去重后记在 `codex` 名下，`verify:live chatgpt` 读取同一份配置。
+
+### 11.3 验证结果
+- `npm test` **98/98 通过**（新增：ChatGPT 一键写入内容与脱敏 diff、合并保留用户配置、env 模式不写 Key、归属还原只摘 features 开关、`setTableEntry` / `removeTableEntry` 单测）；`npm run typecheck` 通过；`npm run build` 通过（Syntax OK）。
+- 隔离目录断言：写入后 `config.toml` 含 `model_provider="tokenspark"`、`model="glm-5.3-flash"`、`wire_api="responses"`、`model_catalog_url=.../v1/models`、`experimental_bearer_token`、`[features] api_key_model_discovery=true`；`scan({health:{ok:true}})` 状态仍为 `tokenspark_pending`，`capability==='config_write'`，不冒充 connected。
+- 合并测试：已有 `[features] other_feature=true` 与 `[model_providers.openai]` 时，写入后两者原样保留，`[features]` 与 `[model_providers.tokenspark]` 各只出现一次（幂等）。
+
+### 11.4 未验证项 / 边界
+- **未在真机 ChatGPT 桌面端验证**：完全退出（含托盘）再启动后，模型下拉是否真的出现 TokenSpark 模型。本轮只验证「写盘正确 + 合并安全 + 状态不造假」，真机生效需人工确认。
+- 模型 ID 必须存在于 TokenSpark 可用列表，否则下拉显示「未配置完整」或报 4100；默认 `glm-5.3-flash`。
+- 桌面端与 Codex 共用同一份 `config.toml`：两张卡写入的是同一张 provider 表，后写覆盖前写；这是客户端本身的设计，不是本工具的冲突。
+- 网页版 MCP 连接器仍需登录态手工添加；公网 HTTPS 隧道未验证（本机无 `cloudflared`）。

@@ -7,6 +7,9 @@ const $ = (id) => document.getElementById(id);
 
 const ICONS = { 'claude-code': 'CC', codex: 'CX', chatgpt: 'GPT', workbuddy: 'WB' };
 const STAGE_ORDER = ['backup', 'write', 'verify'];
+// ChatGPT 桌面端与 Codex 共用 ~/.codex/config.toml，两张卡功能重合：
+// 只渲染 chatgpt 那张（写入是超集，额外带桌面端模型发现开关），隐藏 codex 卡。
+const HIDDEN_CLIENT_IDS = new Set(['codex']);
 
 const state = {
   locale: i18n.locale,
@@ -92,9 +95,10 @@ function makeButton(labelKey, className, handler, options = {}) {
 }
 
 function pillSpec(client) {
-  if (client.id === 'chatgpt' && client.state === 'not_installed') return ['pill.guided', 'info'];
-  // WorkBuddy 写盘后仍需重启才生效，单独一个文案，别让它看起来和「已接入」一样。
-  if (client.id === 'workbuddy' && client.state === 'tokenspark_pending') return ['pill.writtenRestart', 'info'];
+  // 写盘后仍需重启才生效的两张卡，单独一个文案，别让它看起来和「已接入」一样。
+  if ((client.id === 'workbuddy' || client.id === 'chatgpt') && client.state === 'tokenspark_pending') {
+    return ['pill.writtenRestart', 'info'];
+  }
   const map = {
     not_installed: ['pill.not_installed', 'neutral'],
     installed_unconfigured: ['pill.installed_unconfigured', 'neutral'],
@@ -300,6 +304,7 @@ function renderClients() {
   const root = $('clients');
   root.replaceChildren();
   for (const client of state.clients) {
+    if (HIDDEN_CLIENT_IDS.has(client.id)) continue;
     const card = document.createElement('article');
     card.className = 'client-card';
     card.setAttribute('data-client', client.id);
@@ -313,7 +318,9 @@ function renderClients() {
     const title = document.createElement('div');
     title.className = 'card-title';
     const heading = document.createElement('h3');
-    heading.textContent = client.name; // 品牌名不翻译
+    // 合并卡的品牌名走词条，Codex / ChatGPT 桌面端是同一个客户端。
+    const nameKey = `clients.${client.id}.name`;
+    heading.textContent = i18n.has(nameKey) ? t(nameKey) : client.name;
     title.append(heading);
     const [pillKey, pillStyle] = pillSpec(client);
     const pill = document.createElement('span');
@@ -375,14 +382,19 @@ function renderClients() {
     }
 
     let labelKey = 'action.connect';
-    if (client.id === 'chatgpt') labelKey = 'action.copyMcp';
-    else if (client.state === 'connected' || client.state === 'tokenspark_pending') labelKey = 'action.reconfigure';
+    if (client.state === 'connected' || client.state === 'tokenspark_pending') labelKey = 'action.reconfigure';
 
-    // ChatGPT 的按钮不进写入流程（它没有可写的配置文件），只做「生成 + 复制」。
-    const disabled = state.busy || (client.id !== 'chatgpt' && !client.installed);
-    actions.append(makeButton(labelKey, 'primary small', () => {
-      if (client.id === 'chatgpt') generateGuide(client); else connect(client);
-    }, { disabled, attr: { 'data-connect-for': client.id } }));
+    // ChatGPT 桌面端与 Codex 共用 config.toml，走和其它客户端一样的一键写入流程。
+    const disabled = state.busy || !client.installed;
+    actions.append(makeButton(labelKey, 'primary small', () => connect(client), {
+      disabled, attr: { 'data-connect-for': client.id }
+    }));
+    // 网页版没有可写配置，保留一个次要入口生成/复制 MCP 连接器字段。
+    if (client.id === 'chatgpt') {
+      actions.append(makeButton('action.copyMcp', 'text-button', () => generateGuide(client), {
+        disabled: state.busy, attr: { 'data-guide-for': client.id }
+      }));
+    }
 
     bottom.append(capability, actions);
     card.append(bottom);
@@ -427,7 +439,7 @@ async function connect(client) {
   setStage('backup');
   await holdStage();
   try {
-    const writesModel = client.id === 'codex' || client.id === 'workbuddy';
+    const writesModel = client.id === 'codex' || client.id === 'workbuddy' || client.id === 'chatgpt';
     const plan = await api.preview(client.id, { model: writesModel ? 'glm-5.3-flash' : '', authMode: 'inline' });
     state.diffs[client.id] = plan.files.map((file) => `${file.path}\n${file.diff}`).join('\n\n');
     await api.apply(plan.id, { consent: true });
@@ -462,8 +474,8 @@ async function connect(client) {
 }
 
 /**
- * ChatGPT：一次点击 = 生成字段 + 写说明文件 + 复制到剪贴板 + 展开面板。
- * 不做假的「已接入」：它没有可写的配置文件，接入只能由用户在网页里完成。
+ * ChatGPT 网页版兜底：只生成 MCP 字段 + 复制到剪贴板 + 展开面板，不写任何文件。
+ * 桌面端的一键写入走 connect()；这里给没有桌面端、只能用网页版的用户。
  */
 async function generateGuide(client) {
   if (state.busy) return;
@@ -473,10 +485,7 @@ async function generateGuide(client) {
   setStage('write');
   try {
     const guide = await api.chatgptGuide();
-    const plan = await api.preview(client.id, {});
-    await api.apply(plan.id, { consent: false });
     state.guide = guide;
-    state.clients = await api.scan({ health: state.health });
     state.guideClient = client.id;
     state.guideGenerated = true;
     try {

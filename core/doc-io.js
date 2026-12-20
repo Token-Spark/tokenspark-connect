@@ -8,7 +8,7 @@
  */
 const TOML = require('@iarna/toml');
 const { ConnectError } = require('./errors');
-const { setTopLevel, removeTopLevel, removeTable } = require('./toml-patch');
+const { splitBlocks, setTopLevel, removeTopLevel, removeTable, removeTableEntry } = require('./toml-patch');
 
 function parseDocument(kind, content, filePath = '') {
   if (kind === 'toml') {
@@ -54,7 +54,8 @@ function tomlLiteral(value) {
 /**
  * TOML 的按归属还原走「按区域改写」，不整份重新序列化（否则注释全丢）：
  *  - 顶层键：删掉或写回原值
- *  - 我们那张表：整段删除
+ *  - 整张属于我们的表（如 model_providers.tokenspark）：整段删除
+ *  - 表内单个键（如 features.api_key_model_discovery）：只删那个键，保留同表其它键
  * 表内如果存在「写回原值」这种情形（说明用户原本就有同名表），先如实报不支持，
  * 而不是猜着重写一张表。
  */
@@ -74,9 +75,23 @@ function applyResidueToTomlText(text, ops) {
     if (op.op === 'delete') next = removeTopLevel(next, key);
     else next = setTopLevel(next, key, `${key} = ${tomlLiteral(op.value)}`);
   }
-  const tables = new Set(tableOps.map((op) => `${op.path[0]}.${op.path[1]}`));
-  for (const table of tables) next = removeTable(next, table.split('.'));
+  // 深度 2 且父表真实存在 → 第二项是表内键（如 features.api_key_model_discovery），
+  // 只删那个键；其余（深度 >=3、或父表不存在）按整表删除。
+  const wholeTables = new Set();
+  const singleKeys = [];
+  for (const op of tableOps) {
+    if (op.path.length === 2 && parentTableExists(next, [op.path[0]])) singleKeys.push(op);
+    else wholeTables.add(`${op.path[0]}.${op.path[1]}`);
+  }
+  for (const table of wholeTables) next = removeTable(next, table.split('.'));
+  for (const op of singleKeys) next = removeTableEntry(next, [op.path[0]], op.path[1]);
   return next;
+}
+
+function parentTableExists(text, tablePath) {
+  return splitBlocks(text).some((block) => block.type === 'table'
+    && block.path.length === tablePath.length
+    && block.path.every((segment, index) => segment === tablePath[index]));
 }
 
 module.exports = {

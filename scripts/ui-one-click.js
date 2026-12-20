@@ -81,14 +81,14 @@ async function main() {
   await send('Runtime.enable'); await send('Page.enable');
 
   /* 00 归零：清掉 Key、回到中文（系统非中文时应用默认回落 en） */
-  await waitFor(`window.tokenspark && document.querySelectorAll('[data-client]').length === 4`, '首屏四张卡片');
+  await waitFor(`window.tokenspark && document.querySelectorAll('[data-client]').length === 3`, '首屏三张卡片');
   if (await evaluate(`document.documentElement.lang !== 'zh-CN'`)) {
     await click('[data-locale="zh-CN"]');
     await waitFor(`document.documentElement.lang === 'zh-CN'`, '切到中文');
   }
   await evaluate(`window.tokenspark.clearKey()`);
   await send('Page.reload', { ignoreCache: true });
-  await waitFor(`window.tokenspark && document.querySelectorAll('[data-client]').length === 4 && document.documentElement.lang === 'zh-CN'`, '中文首屏重载完成');
+  await waitFor(`window.tokenspark && document.querySelectorAll('[data-client]').length === 3 && document.documentElement.lang === 'zh-CN'`, '中文首屏重载完成');
 
   /* 01 首屏未填 Key */
   assertions.push({
@@ -99,13 +99,13 @@ async function main() {
   });
   await screenshot('01_首屏未填_Key.png');
 
-  /* 02 Key 已验证、四卡待接入 */
+  /* 02 Key 已验证、三卡待接入 */
   await setKey(key);
   await click('#connect-key');
   await waitFor(`!document.getElementById('key-connected').classList.contains('hidden')`, 'Key 真实验证成功');
   await waitFor(`document.getElementById('status-entry-text').textContent === 'TokenSpark 已连接'`, '顶部状态已连接');
   assertions.push({ step: 'key_verified', maskedKey: await evaluate(`document.getElementById('masked-key').textContent`), fullKeyInDom: await evaluate(`document.body.innerText.includes(${JSON.stringify(key)})`), pills: await evaluate(`Array.from(document.querySelectorAll('[data-pill-for]')).map((n) => n.textContent)`) });
-  await screenshot('02_Key已验证_四卡待接入.png');
+  await screenshot('02_Key已验证_三卡待接入.png');
 
   /* 03 点击即自动写入（卡内进度） */
   await click('[data-connect-for="claude-code"]');
@@ -125,8 +125,8 @@ async function main() {
   assertions.push({ step: 'diagnostics', toast: await evaluate(`document.getElementById('toast').textContent`), keyAbsentFromToast: await evaluate(`!document.getElementById('toast').textContent.includes(${JSON.stringify(key)})`) });
   await screenshot('05_还原入口与诊断导出.png');
 
-  /* 06 ChatGPT：只能 MCP，一键部分是「生成字段 + 复制」 */
-  await click('[data-connect-for="chatgpt"]');
+  /* 06 网页版 MCP 兜底：次要入口「生成字段 + 复制」 */
+  await click('[data-guide-for="chatgpt"]');
   await waitFor(`document.querySelector('[data-client="chatgpt"] .guide-panel .guide-fields')`, 'ChatGPT 卡内 MCP 字段');
   await waitFor(`document.getElementById('toast').textContent.includes('已复制')`, '复制到剪贴板');
   assertions.push({
@@ -158,17 +158,17 @@ async function main() {
   await waitFor(`document.documentElement.lang === 'en'`, '切到英文');
   await evaluate(`window.tokenspark.clearKey()`);
   await send('Page.reload', { ignoreCache: true });
-  await waitFor(`window.tokenspark && document.querySelectorAll('[data-client]').length === 4 && document.documentElement.lang === 'en'`, '英文首屏');
+  await waitFor(`window.tokenspark && document.querySelectorAll('[data-client]').length === 3 && document.documentElement.lang === 'en'`, '英文首屏');
   assertions.push({ step: 'english_first', heading: await evaluate(`document.querySelector('.brand-copy h1').textContent`), pills: await evaluate(`Array.from(document.querySelectorAll('[data-pill-for]')).map((n) => n.textContent)`), badges: await evaluate(`Array.from(document.querySelectorAll('[data-mode-for]')).map((n) => n.textContent)`), localeStored: await evaluate(`document.body.dataset.locale`) });
   await screenshot('08_英文首屏_未接入.png');
 
-  /* 09 英文已接入态（Codex 真实写入并验证） */
+  /* 09 英文接入态（Codex / ChatGPT 合并卡真实写入并验证） */
   await setKey(key);
   await click('#connect-key');
   await waitFor(`!document.getElementById('key-connected').classList.contains('hidden')`, '英文界面 Key 验证');
-  await click('[data-connect-for="codex"]');
-  await waitFor(`document.querySelector('[data-pill-for="codex"]').textContent.includes('Connected')`, 'Codex 接入并验证', 90000);
-  assertions.push({ step: 'english_connected', codexPill: await evaluate(`document.querySelector('[data-pill-for="codex"]').textContent`), status: await evaluate(`document.getElementById('status-entry-text').textContent`) });
+  await click('[data-connect-for="chatgpt"]');
+  await waitFor(`document.querySelector('[data-pill-for="chatgpt"]').textContent.includes('restart')`, '合并卡写入并验证', 90000);
+  assertions.push({ step: 'english_connected', mergedPill: await evaluate(`document.querySelector('[data-pill-for="chatgpt"]').textContent`), status: await evaluate(`document.getElementById('status-entry-text').textContent`) });
   await screenshot('09_英文已接入态.png');
 
   const ok = problems.length === 0 && assertions.every((item) => item.fullKeyInDom !== true && item.keyAbsentFromDiff !== false && item.keyAbsentFromToast !== false);

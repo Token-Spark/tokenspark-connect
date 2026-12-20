@@ -120,12 +120,16 @@ test('诊断导出与日志不包含 Key 或完整配置', (t) => {
 
 test('多文件写入中途失败会回滚已写文件并保留失败清单', async (t) => {
   const { manager, env } = fixture(t);
-  // ChatGPT 会写两个文件（参考 JSON + 使用说明），第二个文件失败时第一个必须被回滚掉。
-  const { reference, guide } = manager.adapter('chatgpt').paths(env);
-  const plan = manager.preview('chatgpt', {});
+  // 在预览计划里追加第二个文件，模拟多文件写入；第二个文件失败时第一个必须回滚。
+  const publicPlan = manager.preview('chatgpt', { apiKey: KEY, model: 'glm-5.3-flash' });
+  const internal = manager.plans.get('chatgpt');
+  const first = internal.changes[0].path;
+  const second = path.join(env.TOKENSPARK_CONNECT_HOME, 'second.toml');
+  const { readSnapshot } = require('../core/fs-utils');
+  internal.changes.push({ path: second, before: readSnapshot(second), after: 'second\n', kind: 'toml' });
   const rename = fs.renameSync;
   fs.renameSync = function (source, target) {
-    if (target === guide) {
+    if (target === second) {
       const error = new Error('injected rename failure');
       error.code = 'EINJECTED';
       throw error;
@@ -133,9 +137,9 @@ test('多文件写入中途失败会回滚已写文件并保留失败清单', as
     return rename.call(fs, source, target);
   };
   t.after(() => { fs.renameSync = rename; });
-  await assert.rejects(manager.apply(plan.id, { consent: false }), (error) => error.code === 'APPLY_ROLLED_BACK');
-  assert.equal(fs.existsSync(reference), false, '第一个文件必须回滚删除');
-  assert.equal(fs.existsSync(guide), false);
+  await assert.rejects(manager.apply(publicPlan.id, { consent: true }), (error) => error.code === 'APPLY_ROLLED_BACK');
+  assert.equal(fs.existsSync(first), false, '第一个文件必须回滚删除');
+  assert.equal(fs.existsSync(second), false);
   const manifests = fs.readdirSync(path.join(env.TOKENSPARK_CONNECT_HOME, 'backups'));
   assert.equal(manifests.length, 1);
   const manifest = JSON.parse(fs.readFileSync(path.join(env.TOKENSPARK_CONNECT_HOME, 'backups', manifests[0], 'manifest.json'), 'utf8'));

@@ -131,6 +131,40 @@ function upsertTable(text, pathParts, bodyLines) {
   return joinBlocks(blocks);
 }
 
+/**
+ * 在同一张表内 upsert 单个键，保留该表其它键与整份文件其它字节。
+ * 供 ChatGPT 桌面端写入 [features] api_key_model_discovery=true 使用：
+ * 用户已有的其它 feature 开关不能被我们冲掉。
+ */
+function setTableEntry(text, pathParts, key, line) {
+  const blocks = splitBlocks(text);
+  let target = blocks.find((block) => block.type === 'table' && samePath(block.path, pathParts));
+  if (!target) {
+    const draft = [...blocks[0].lines];
+    while (draft.length > 0 && draft[draft.length - 1].trim() === '') draft.pop();
+    blocks[0].lines = draft;
+    target = { type: 'table', path: [...pathParts], header: `[${pathParts.join('.')}]`, lines: [] };
+    blocks.push(target);
+  }
+  const pattern = KEY_LINE(key);
+  const index = target.lines.findIndex((candidate) => pattern.test(candidate));
+  if (index >= 0) target.lines[index] = line;
+  else target.lines.push(line);
+  return joinBlocks(blocks);
+}
+
+/** 从一张表内删除单个键；表不存在或键不存在时原样返回。 */
+function removeTableEntry(text, pathParts, key) {
+  const blocks = splitBlocks(text);
+  const target = blocks.find((block) => block.type === 'table' && samePath(block.path, pathParts));
+  if (!target) return text;
+  const pattern = KEY_LINE(key);
+  const kept = target.lines.filter((candidate) => !pattern.test(candidate));
+  if (kept.length === target.lines.length) return text;
+  target.lines = kept;
+  return joinBlocks(blocks);
+}
+
 function removeTable(text, pathParts) {
   const blocks = splitBlocks(text);
   const kept = blocks.filter((block) => !(block.type === 'table' && samePath(block.path, pathParts)));
@@ -144,5 +178,6 @@ function removeTable(text, pathParts) {
 }
 
 module.exports = {
-  parseHeaderPath, splitBlocks, joinBlocks, setTopLevel, removeTopLevel, readTopLevel, upsertTable, removeTable
+  parseHeaderPath, splitBlocks, joinBlocks, setTopLevel, removeTopLevel, readTopLevel,
+  upsertTable, setTableEntry, removeTable, removeTableEntry
 };

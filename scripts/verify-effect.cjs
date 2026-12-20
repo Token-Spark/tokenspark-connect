@@ -14,7 +14,7 @@ const { resolveStateHome, normalizeBaseUrl } = require('../core/paths');
 
 const SNAPSHOT_PATH = path.join(resolveStateHome(), 'verify', 'snapshot.json');
 const DEFAULT_MODEL = 'glm-5.3-flash';
-const CLIENTS = ['claude-code', 'codex', 'workbuddy'];
+const CLIENTS = ['claude-code', 'codex', 'chatgpt', 'workbuddy'];
 
 function hash(content) {
   return crypto.createHash('sha256').update(content).digest('hex');
@@ -121,13 +121,15 @@ function cmdDiff(manager) {
   if (changedCount > 0) {
     console.log('磁盘文件确已变化。再验证配置能否真实调用模型：node scripts/verify-effect.cjs live workbuddy');
   } else {
-    console.log('提示：若界面显示成功但文件未变，说明点击未真正写入，或该客户端无需写本地文件（如 ChatGPT）。');
+    console.log('提示：若界面显示成功但文件未变，说明点击未真正写入。ChatGPT 桌面端与 Codex 共用 config.toml，已按路径去重。');
   }
 }
 
 /** 从指定客户端的实际配置中提取 { baseUrl, apiKey, model }。 */
 function readCredentials(client) {
-  const meta = trackedFiles(new ConfigManager({})).filter((f) => f.client === client);
+  // ChatGPT 桌面端与 Codex 共用 config.toml；trackedFiles 按路径去重后归到 codex 名下。
+  const owner = client === 'chatgpt' ? 'codex' : client;
+  const meta = trackedFiles(new ConfigManager({})).filter((f) => f.client === owner);
   for (const { path: file } of meta) {
     if (!fs.existsSync(file)) continue;
     const content = fs.readFileSync(file, 'utf8');

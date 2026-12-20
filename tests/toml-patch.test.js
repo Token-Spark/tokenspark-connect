@@ -9,7 +9,9 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { fixture, write, codexPath, KEY } = require('./helpers');
-const { setTopLevel, removeTopLevel, upsertTable, removeTable, readTopLevel } = require('../core/toml-patch');
+const {
+  setTopLevel, removeTopLevel, upsertTable, setTableEntry, removeTable, removeTableEntry, readTopLevel
+} = require('../core/toml-patch');
 
 const SAMPLE = [
   '# 我自己的 Codex 配置',
@@ -133,4 +135,76 @@ test('Codex 按归属还原：摘掉我们的段与顶层键，用户改动保�
   assert.ok(restored.includes('# 我自己的 Codex 配置'), '注释不能丢');
   assert.ok(restored.includes('[model_providers.openai]'));
   assert.ok(!restored.includes(KEY), 'Key 不能残留在文件里');
+});
+
+test('setTableEntry：表内只加/改一个键，保留同表其它键与段外字节', () => {
+  const text = [
+    'model = "gpt-5"',
+    '',
+    '[features]',
+    'other_feature = true',
+    '',
+    '[mcp_servers.x]',
+    'command = "uvx"',
+    ''
+  ].join('\n');
+  const added = setTableEntry(text, ['features'], 'api_key_model_discovery', 'api_key_model_discovery = true');
+  assert.match(added, /other_feature = true/, '同表其它键必须保留');
+  assert.match(added, /api_key_model_discovery = true/);
+  assert.match(added, /\[mcp_servers\.x\]/, '段外字节不变');
+  assert.equal((added.match(/\[features\]/g) || []).length, 1, '不能重复声明表头');
+  const again = setTableEntry(added, ['features'], 'api_key_model_discovery', 'api_key_model_discovery = false');
+  assert.match(again, /api_key_model_discovery = false/);
+  assert.equal((again.match(/api_key_model_discovery/g) || []).length, 1, '重复写入是幂等替换，不是新增');
+  const created = setTableEntry('model = "gpt-5"\n', ['features'], 'api_key_model_discovery', 'api_key_model_discovery = true');
+  assert.match(created, /\[features\]/);
+  assert.match(created, /api_key_model_discovery = true/);
+  assert.match(created, /^model = "gpt-5"$/m);
+});
+
+test('removeTableEntry：只删表内一个键，整段与其余键保留', () => {
+  const text = [
+    '[features]',
+    'other_feature = true',
+    'api_key_model_discovery = true',
+    '',
+    '[mcp_servers.x]',
+    'command = "uvx"',
+    ''
+  ].join('\n');
+  const next = removeTableEntry(text, ['features'], 'api_key_model_discovery');
+  assert.equal(next.includes('api_key_model_discovery'), false);
+  assert.match(next, /other_feature = true/, '同表其它键保留');
+  assert.match(next, /\[features\]/);
+  assert.match(next, /\[mcp_servers\.x\]/);
+  const missing = removeTableEntry(text, ['features'], 'not_there');
+  assert.equal(missing, text, '键不存在时原样返回');
+});
+
+test('ChatGPT 按归属还原：只摘掉 features 那个键，用户的其它 feature 开关留住', async (t) => {
+  const { manager, env } = fixture(t);
+  const config = codexPath(env);
+  const original = [
+    'model = "gpt-5"',
+    '',
+    '[features]',
+    'other_feature = true',
+    '',
+    '[model_providers.openai]',
+    'name = "OpenAI"',
+    'base_url = "https://api.openai.com/v1"',
+    ''
+  ].join('\n');
+  write(config, original);
+  const plan = manager.preview('chatgpt', { apiKey: KEY, model: 'glm-5.3-flash' });
+  const applied = await manager.apply(plan.id, { consent: true });
+  const result = await manager.restore(applied.backupId, { mode: 'ownership' });
+  assert.equal(result.mode, 'ownership');
+  const restored = fs.readFileSync(config, 'utf8');
+  assert.equal(restored.includes('api_key_model_discovery'), false, '我们那个开关要摘掉');
+  assert.match(restored, /other_feature = true/, '用户 feature 开关留住');
+  assert.ok(!restored.includes('[model_providers.tokenspark]'), '我们那段要摘掉');
+  assert.match(restored, /\[model_providers\.openai\]/, '用户 provider 留住');
+  assert.match(restored, /^model = "gpt-5"$/m, '顶层 model 回到原值');
+  assert.equal(restored.includes(KEY), false, 'Key 不残留');
 });

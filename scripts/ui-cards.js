@@ -93,14 +93,14 @@ async function main() {
   await new Promise((resolve, reject) => { socket.addEventListener('open', resolve, { once: true }); socket.addEventListener('error', reject, { once: true }); });
   await send('Runtime.enable'); await send('Page.enable');
 
-  await waitFor(`window.tokenspark && document.querySelectorAll('[data-client]').length === 4`, '四张卡片');
+  await waitFor(`window.tokenspark && document.querySelectorAll('[data-client]').length === 3`, '三张卡片');
   if (await evaluate(`document.documentElement.lang !== 'zh-CN'`)) {
     await click('[data-locale="zh-CN"]');
     await waitFor(`document.documentElement.lang === 'zh-CN'`, '切到中文');
   }
 
   if (stage === 'first') {
-    /* 01 四卡：能力徽标必须一眼可区分 */
+    /* 01 三卡：能力徽标必须一眼可区分 */
     assertions.push({
       step: 'badges',
       badges: await evaluate(`Array.from(document.querySelectorAll('[data-mode-for]')).map((n) => [n.getAttribute('data-mode-for'), n.textContent])`),
@@ -111,7 +111,7 @@ async function main() {
     await screenshot('01_四卡能力徽标.png');
 
     /* 02 ChatGPT：一次点击 → 字段 + 复制 + 步骤，且不碰客户端 */
-    await click('[data-connect-for="chatgpt"]');
+    await click('[data-guide-for="chatgpt"]');
     await waitFor(`document.querySelector('[data-client="chatgpt"] .guide-fields')`, 'ChatGPT MCP 字段');
     await waitFor(`document.getElementById('toast').textContent.includes('已复制')`, '复制到剪贴板');
     assertions.push({
@@ -131,10 +131,10 @@ async function main() {
 
     /* 03 英文：徽标同样区分（先重载，避免中文面板展开状态带过去） */
     await send('Page.reload', { ignoreCache: true });
-    await waitFor(`window.tokenspark && document.querySelectorAll('[data-client]').length === 4`, '重载');
+    await waitFor(`window.tokenspark && document.querySelectorAll('[data-client]').length === 3`, '重载');
     await click('[data-locale="en"]');
     await waitFor(`document.documentElement.lang === 'en'`, '切到英文');
-    await waitFor(`document.querySelectorAll('[data-mode-for]').length === 4`, '英文徽标');
+    await waitFor(`document.querySelectorAll('[data-mode-for]').length === 3`, '英文徽标');
     assertions.push({ step: 'english_badges', badges: await evaluate(`Array.from(document.querySelectorAll('[data-mode-for]')).map((n) => n.textContent)`), capabilities: await evaluate(`Array.from(document.querySelectorAll('.capability-text')).map((n) => n.textContent)`) });
     await screenshot('03_英文能力徽标.png', { full: true });
     await click('[data-locale="zh-CN"]');

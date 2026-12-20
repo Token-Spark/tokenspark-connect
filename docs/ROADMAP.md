@@ -26,7 +26,7 @@
 | WorkBuddy（国际版 `~/.workbuddy-ai`） | P1 | P1 | 同上 |
 | WorkBuddy MCP | P1 | P1 | 需重启 |
 | ChatGPT 网页版 | 恒可用 | **不做** | 只能 MCP connector：公网 HTTPS + 网页里手填 4 个字段 |
-| ChatGPT 桌面版（`com.openai.codex`） | P3 | P3 | 需重启桌面；结论来自 CC Switch 源码常量，未经我们真机验证 |
+| ChatGPT 桌面版（内置 Codex） | 真一键 | 真一键（P3-1 已落地） | 与 Codex 共用 `~/.codex/config.toml`；需完全退出重启；真机下拉列表未验证 |
 | Claude Desktop | 不在本路线图 | 不做 | MSIX/标准安装分支多，等 P3 之后再评估 |
 
 **绝不做的三件事**：不把「写盘成功」说成「已接入」（必须有鉴权探针证据）；不碰用户自己的键；不在没有备份的情况下改任何文件。
@@ -98,9 +98,9 @@
 
 | 任务 | 目标 | 验收标准 | 人日 |
 |---|---|---|---|
-| P3-1 ChatGPT 桌面探测 | 识别 `ChatGPT.app` / `com.openai.codex` / `%LOCALAPPDATA%\OpenAI\Codex` / `/usr/lib/chatgpt` | 命中后复用 Codex 适配器写入 `~/.codex/config.toml`，UI 标「需重启桌面」 | 1 |
+| P3-1 ChatGPT 桌面探测 | ~~识别更多安装路径~~ **已落地**：命中桌面程序 / Codex CLI / 配置目录即认定可写 | 复用 Codex 的 TOML 构建，加 `[features] api_key_model_discovery=true`，UI 标「需重启桌面」；单测覆盖合并写入与归属还原 | 1 |
 | P3-2 自动更新 | `electron-updater` + 自有 `latest.json`，签名与 SHA-256 校验 | 校验失败拒绝安装；文档写清证书与发布流程 | 1.5 |
-| P3-3 口径修正 | ChatGPT 卡片区分「网页版（需 MCP）」与「桌面版（可一键）」 | 文案与 README 同步，不留旧口径 | 0.5 |
+| P3-3 口径修正 | **已落地**：Codex 与 ChatGPT 桌面端合并为一张卡一个主按钮（共用 config.toml），网页版 MCP 降为次要入口 | 文案与 README 同步，不留旧口径；CLI 仍保留两个 clientId 别名 | 0.5 |
 
 ## 6. 不做 / 暂缓
 
