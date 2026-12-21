@@ -88,13 +88,24 @@ h1 { margin: 0 0 3px; font-size: 16px; line-height: 1.2; letter-spacing: -.2px; 
 .input-action { position: absolute; right: 5px; top: 5px; height: 24px; padding: 0 8px; border: 1px solid var(--border); border-radius: 6px; background: #ffffff; color: #4a4a52; font-size: 11px; cursor: pointer; transition: background .14s ease, color .14s ease, border-color .14s ease; }
 .input-action:hover { background: var(--surface-2); border-color: var(--border-strong); color: var(--text); }
 .input-action:active { background: var(--surface-3); }
-.key-help { margin: 7px 0 0 60px; color: var(--text-soft); font-size: 11px; line-height: 16px; }
+.key-foot { display: flex; align-items: center; justify-content: space-between; gap: 4px 14px; margin: 7px 0 0 60px; flex-wrap: wrap; }
+.key-help { margin: 0; color: var(--text-soft); font-size: 11px; line-height: 16px; }
+.key-site-links { display: flex; align-items: center; gap: 1px; flex: 0 0 auto; }
+.key-site-prompt { margin-right: 2px; color: var(--text-muted); font-size: 11px; line-height: 16px; }
+/* 官网外链：强调色文字 + ↗ 箭头，无边框，明确是「跳到站外」的次级可点击项 */
+.site-link { display: inline-flex; align-items: center; gap: 3px; height: 22px; padding: 0 6px; border: 0; border-radius: 6px; background: transparent; color: var(--accent); font-size: 11px; line-height: 16px; font-weight: 600; white-space: nowrap; cursor: pointer; transition: background .14s ease, color .14s ease; }
+.site-link:hover { background: var(--accent-soft); color: var(--accent-hover); }
+.site-link:active { background: #e2e8f8; }
+.site-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.site-arrow { font-size: 10px; line-height: 1; font-weight: 700; }
 .key-connected { min-height: 30px; display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text-soft); }
 .key-connected strong { color: var(--text); font-weight: 600; }
 .connected-check { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--ok-bg); color: var(--ok); font-size: 11px; }
 .masked-key { color: var(--text-soft); font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 11px; }
 .key-message { flex: 1; min-width: 0; color: var(--text-soft); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.health-message { margin-top: 9px; color: var(--danger); background: var(--danger-bg); border: 1px solid var(--danger-border); border-radius: 8px; padding: 8px 10px; font-size: 12px; line-height: 1.45; }
+.health-message { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 9px; color: var(--danger); background: var(--danger-bg); border: 1px solid var(--danger-border); border-radius: 8px; padding: 8px 10px; font-size: 12px; line-height: 1.45; }
+.health-text { flex: 1 1 auto; min-width: 0; }
+.health-message .site-link { flex: 0 0 auto; }
 
 /* ---- buttons ----
    主按钮：实心强调色 + 白字，唯一的高强调可点击元素。
@@ -222,14 +233,16 @@ h1 { margin: 0 0 3px; font-size: 16px; line-height: 1.2; letter-spacing: -.2px; 
 .card-warnings ul { margin: 3px 0 0; padding-left: 14px; display: grid; gap: 2px; }
 
 /* ---- error note ---- */
-.card-error { margin-top: 9px; margin-left: 36px; background: var(--danger-bg); border: 1px solid var(--danger-border); border-radius: 8px; padding: 8px 10px; display: flex; align-items: center; gap: 10px; }
-.card-error p { margin: 0; flex: 1; color: var(--danger); font-size: 11px; line-height: 16px; }
+.card-error { margin-top: 9px; margin-left: 36px; background: var(--danger-bg); border: 1px solid var(--danger-border); border-radius: 8px; padding: 8px 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.card-error p { margin: 0; flex: 1 1 180px; color: var(--danger); font-size: 11px; line-height: 16px; }
+.card-error .site-link { flex: 0 0 auto; }
 
 /* ---- statusbar ---- */
 .statusbar { height: 28px; margin-top: 10px; display: flex; align-items: center; gap: 8px; }
 .statusbar .text-button { font-size: 11px; }
 .footer-separator { width: 1px; height: 10px; background: var(--border); }
-.version { margin-left: auto; color: var(--text-muted); font-size: 10px; }
+.footer-site-links { margin-left: auto; display: flex; align-items: center; gap: 2px; }
+.version { margin-left: 4px; color: var(--text-muted); font-size: 10px; white-space: nowrap; }
 
 /* ---- toast ---- */
 .toast { position: fixed; left: 50%; bottom: 40px; transform: translateX(-50%); max-width: min(660px, 86vw); padding: 9px 14px; border: 1px solid var(--border-strong); border-radius: 9px; background: #ffffff; color: var(--text); box-shadow: 0 6px 20px rgba(17, 17, 17, .12); font-size: 12px; line-height: 1.5; z-index: 20; overflow-wrap: anywhere; }

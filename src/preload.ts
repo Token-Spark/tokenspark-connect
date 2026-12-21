@@ -18,7 +18,7 @@ contextBridge.exposeInMainWorld('tokenspark', Object.freeze({
   selfCheck: () => invoke('self-check:run'),
   exportDiagnostics: () => invoke('diagnostics:export'),
   reveal: (path: string) => invoke('path:reveal', { path }),
-  openOfficial: (url: string) => invoke('external:open', { url }),
+  openSite: (target: string, source?: string) => invoke('site:open', { target, source: source || '' }),
   onProgress: (callback: (payload: { stage: string }) => void) => {
     const listener = (_event: unknown, payload: { stage: string }) => callback(payload);
     ipcRenderer.on('progress:stage', listener);

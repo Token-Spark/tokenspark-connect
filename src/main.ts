@@ -232,13 +232,25 @@ function registerIpc() {
     shell.showItemInFolder(target);
     return { ok: true };
   });
-  handle('external:open', async (_event, payload) => {
-    const target = new URL(String(payload?.url || ''));
-    if (target.protocol !== 'https:' || !['tokenspark.uno', 'www.tokenspark.uno'].includes(target.hostname)) {
-      throw new Error('URL_DENIED::only official TokenSpark HTTPS pages');
+  // 只接受跳转表里的 target 名字，URL、语言与 utm 参数都在主进程拼装，渲染层无法注入任意外链。
+  handle('site:open', async (_event, payload) => {
+    const target = payload && typeof payload.target === 'string' ? payload.target : '';
+    const source = payload && typeof payload.source === 'string' ? payload.source : '';
+    let url: string;
+    try {
+      url = core.buildSiteUrl(target, { locale: manager.locale, source });
+    } catch {
+      throw new core.ConnectError('UNKNOWN_SITE_TARGET', `unsupported target: ${target.slice(0, 40)}`);
     }
-    await shell.openExternal(target.toString());
-    return { ok: true };
+    if (!core.isOfficialUrl(url)) throw new core.ConnectError('URL_DENIED', 'only official TokenSpark HTTPS pages');
+    try {
+      await shell.openExternal(url);
+    } catch (error: any) {
+      logger.warn('site.open_failed', { target, source, message: String(error && error.message || error) });
+      throw new core.ConnectError('SITE_OPEN_FAILED', String(error && error.message || error));
+    }
+    logger.info('site.opened', { target, source });
+    return { ok: true, target };
   });
 }
 

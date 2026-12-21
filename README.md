@@ -28,6 +28,7 @@
 - **Key 安全**：GUI 用 Electron `safeStorage` 加密应用内副本；`basic_text` 或无钥匙串时只保存到内存。CLI 只读 `TOKENSPARK_API_KEY`，不持久化。
 - **日志与诊断**：Key、Bearer Token 和常见敏感字段脱敏；诊断 JSON 不含完整配置内容，文件权限为 POSIX 0600。
 - **GUI 安全**：固定 IPC 通道、主窗口发送者校验、`contextIsolation`、sandbox、禁用 nodeIntegration、CSP、外链白名单。
+- **中转站直达入口**：未填 Key 时输入区只提供「去控制台获取 Key」（`/dashboard/keys`）；已连接状态条提供「控制台 / 充值」；验证返回 401/403 时错误条给出「去控制台检查 Key 与余额」；底部状态栏常驻「接入文档 / 控制台」。所有跳转只按 `core/site-links.js` 的 target 表生成，主进程 `site:open` 只接受表内名字并二次校验官方 HTTPS 域名，自动附带 `lang` 与 `utm_source=tokenspark-connect&utm_medium=desktop_app&utm_campaign=connect_<target>&utm_content=<source>`，官网侧可直接归因来自桌面端的 Key 获取与充值转化。
 
 ## 3. 支持矩阵
 
@@ -246,6 +247,7 @@ core/                    # 不依赖 Electron 的 Node 核心库
   mcp/stdio-bridge.cjs  # 可执行的 MCP stdio 桥
   manager.js            # 两阶段计划、原子写入、备份还原、诊断
   health.js             # 真实健康检查与 dry-run
+  site-links.js         # 官网跳转表、语言与 UTM 参数、官方域名白名单
   fs-utils.js           # UTF-8/大小/哈希/权限/原子写入
   redact.js             # 日志与 diff 脱敏
 src/main.ts             # Electron 主进程、safeStorage、固定 IPC

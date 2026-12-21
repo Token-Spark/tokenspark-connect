@@ -38,13 +38,21 @@
           </div>
           <button id="connect-key" class="button primary" type="button" data-i18n="key.verify">Verify and save</button>
         </div>
-        <p id="key-help" class="key-help" data-i18n="key.help">Verify once. The key never appears in logs, diagnostics or config previews.</p>
+        <div class="key-foot">
+          <p id="key-help" class="key-help" data-i18n="key.help">Verify once. The key never appears in logs, diagnostics or config previews.</p>
+          <div class="key-site-links">
+            <span class="key-site-prompt" data-i18n="site.needKey">Need a key?</span>
+            <button class="site-link" type="button" data-site-target="keys" data-site-source="key-panel"><span data-i18n="site.getKey">Get key in Console</span><span class="site-arrow" aria-hidden="true">↗</span></button>
+          </div>
+        </div>
       </div>
       <div id="key-connected" class="key-connected hidden">
         <span class="connected-check">✓</span>
         <strong data-i18n="key.connected">Connected to TokenSpark</strong>
         <span id="masked-key" class="masked-key"></span>
         <span class="key-message" id="key-message"></span>
+        <button class="site-link" type="button" data-site-target="console" data-site-source="key-connected"><span data-i18n="site.console">Console</span><span class="site-arrow" aria-hidden="true">↗</span></button>
+        <button class="site-link" type="button" data-site-target="billing" data-site-source="key-connected"><span data-i18n="site.billing">Top up</span><span class="site-arrow" aria-hidden="true">↗</span></button>
         <button id="change-key" class="text-button" type="button" data-i18n="key.change">Change</button>
       </div>
       <div id="health" class="health-message hidden" role="status"></div>
@@ -63,6 +71,10 @@
       <span class="footer-separator"></span>
       <button id="export" class="text-button" type="button" data-i18n="action.exportDiagnostics">Export diagnostics</button>
       <button id="open-logs" class="text-button" type="button" data-i18n="action.logs">Logs</button>
+      <div class="footer-site-links">
+        <button class="site-link" type="button" data-site-target="docs" data-site-source="footer"><span data-i18n="site.docs">Docs</span><span class="site-arrow" aria-hidden="true">↗</span></button>
+        <button class="site-link" type="button" data-site-target="console" data-site-source="footer"><span data-i18n="site.console">Console</span><span class="site-arrow" aria-hidden="true">↗</span></button>
+      </div>
       <span id="version" class="version"></span>
     </footer>
   </main>

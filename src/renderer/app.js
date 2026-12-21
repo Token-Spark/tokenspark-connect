@@ -32,6 +32,7 @@ const state = {
   selectedModels: {},
   diffs: {},
   errors: {},
+  errorSites: {},
   toastSpec: null,
   toastIsError: false,
   keyMessageSpec: null
@@ -272,11 +273,42 @@ function syncChrome() {
   $('key-message').textContent = spec ? t(spec.key, spec.vars) : '';
 }
 
-function showHealth(message) {
-  $('health').textContent = message;
-  $('health').classList.remove('hidden');
+function showHealth(message, health) {
+  const node = $('health');
+  node.replaceChildren();
+  const text = document.createElement('span');
+  text.className = 'health-text';
+  text.textContent = message;
+  node.append(text);
+  // 401/403 说明 Key 无效或额度不足：把排查动作和转化入口合成一个「去控制台」直达链接。
+  if (health && health.code === 'AUTH_FAILED') {
+    node.append(siteLinkButton('console', 'site.checkKey', 'health-auth', 'health-link'));
+  }
+  node.classList.remove('hidden');
 }
 function clearHealth() { $('health').classList.add('hidden'); }
+
+/** 跳转 TokenSpark 官网的链接按钮：target 必须在 core/site-links.js 的表里，主进程负责拼 URL。 */
+function siteLinkButton(target, labelKey, source, extraClass) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = `site-link${extraClass ? ` ${extraClass}` : ''}`;
+  button.setAttribute('data-site-target', target);
+  button.setAttribute('data-site-source', source);
+  const label = document.createElement('span');
+  label.textContent = t(labelKey);
+  const arrow = document.createElement('span');
+  arrow.className = 'site-arrow';
+  arrow.setAttribute('aria-hidden', 'true');
+  arrow.textContent = '↗';
+  button.append(label, arrow);
+  return button;
+}
+
+async function openSite(target, source) {
+  try { await api.openSite(target, source || 'app'); }
+  catch (error) { toast(errorText(error), true); }
+}
 
 function stagePanel(client) {
   const wrapper = document.createElement('div');
@@ -432,7 +464,10 @@ function errorNote(client) {
   note.className = 'card-error';
   const text = document.createElement('p');
   text.textContent = state.errors[client.id];
-  note.append(text, makeButton('action.retry', 'text-button', () => connect(client), { attr: { 'data-retry-for': client.id } }));
+  note.append(text);
+  const site = state.errorSites[client.id];
+  if (site) note.append(siteLinkButton(site.target, site.labelKey, site.source, 'card-error-link'));
+  note.append(makeButton('action.retry', 'text-button', () => connect(client), { attr: { 'data-retry-for': client.id } }));
   return note;
 }
 
@@ -585,6 +620,7 @@ async function connect(client) {
   state.busy = true;
   state.activeClient = client.id;
   delete state.errors[client.id];
+  delete state.errorSites[client.id];
   setStage('backup');
   await holdStage();
   try {
@@ -601,6 +637,9 @@ async function connect(client) {
     updateModelsFromHealth(result.health);
     if (!result.health.ok) {
       state.errors[client.id] = t('error.healthFailed', { message: healthText(result.health) });
+      if (result.health.code === 'AUTH_FAILED') {
+        state.errorSites[client.id] = { target: 'console', labelKey: 'site.checkKey', source: `connect-${client.id}` };
+      }
       toast({ key: 'toast.savedVerifyFailed' }, true);
     } else {
       clearHealth();
@@ -616,6 +655,7 @@ async function connect(client) {
     }
   } catch (error) {
     state.errors[client.id] = errorText(error);
+    delete state.errorSites[client.id];
     toast(errorText(error), true);
   } finally {
     state.busy = false;
@@ -634,6 +674,7 @@ async function generateGuide(client) {
   state.busy = true;
   state.activeClient = client.id;
   delete state.errors[client.id];
+  delete state.errorSites[client.id];
   setStage('write');
   try {
     const guide = await api.chatgptGuide();
@@ -661,11 +702,13 @@ async function restore(client) {
   if (state.busy) return;
   state.busy = true;
   state.activeClient = client.id;
+  delete state.errorSites[client.id];
   try {
     await api.restore(client.id);
     state.clients = await api.scan({ health: state.health });
     delete state.diffs[client.id];
     delete state.errors[client.id];
+    delete state.errorSites[client.id];
     if (state.guideClient === client.id) { state.guideClient = null; state.guide = null; state.guideGenerated = false; }
     toast({ key: 'toast.restored', vars: { name: client.name } });
   } catch (error) {
@@ -703,6 +746,13 @@ document.addEventListener('click', (event) => {
   if (!(event.target instanceof Element) || !event.target.closest('.model-combo')) closeModelMenus();
 });
 
+/* 所有官网跳转入口（静态按钮 + 动态生成的健康提示/错误条按钮）共用这一个委托监听。 */
+document.addEventListener('click', (event) => {
+  const trigger = event.target instanceof Element ? event.target.closest('[data-site-target]') : null;
+  if (!trigger) return;
+  openSite(trigger.getAttribute('data-site-target') || '', trigger.getAttribute('data-site-source') || 'app');
+});
+
 $('connect-key').addEventListener('click', async () => {
   const input = $('api-key');
   const key = input.value.trim();
@@ -718,7 +768,7 @@ $('connect-key').addEventListener('click', async () => {
     state.health = result.health;
     updateModelsFromHealth(result.health);
     if (!result.health.ok) {
-      showHealth(healthText(result.health));
+      showHealth(healthText(result.health), result.health);
       setConnectionChrome(false, null);
       renderClients();
       return;
@@ -765,7 +815,7 @@ $('status-entry').addEventListener('click', async () => {
     state.clients = result.clients;
     state.health = result.health;
     updateModelsFromHealth(result.health);
-    if (!result.health.ok) showHealth(healthText(result.health));
+    if (!result.health.ok) showHealth(healthText(result.health), result.health);
     else clearHealth();
     render();
   } catch (error) { toast(errorText(error), true); }
