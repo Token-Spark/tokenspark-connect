@@ -92,7 +92,7 @@ experimental_bearer_token = "<TokenSpark API Key>"
   "models": [
     {
       "id": "glm-5.3-flash",
-      "name": "TokenSpark · glm-5.3-flash",
+      "name": "TokenSpark",
       "vendor": "TokenSpark",
       "url": "https://tokenspark.uno/v1/chat/completions",
       "apiKey": "<TokenSpark API Key>",

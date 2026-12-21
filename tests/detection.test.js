@@ -74,6 +74,7 @@ test('WorkBuddy：合并写入 models.json，保留其他模型，只到待验',
   assert.equal(config.models[0].apiKey, 'other-key');
   const added = config.models[1];
   assert.equal(added.id, 'glm-5.3-flash');
+  assert.equal(added.name, 'TokenSpark');
   assert.equal(added.vendor, 'TokenSpark');
   assert.equal(added.url, 'https://tokenspark.uno/v1/chat/completions');
   assert.equal(added.apiKey, KEY);

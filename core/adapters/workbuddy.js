@@ -163,7 +163,8 @@ class WorkBuddyAdapter {
     const url = schema === 'array' ? endpointKey(endpoint) : endpoint;
     const entry = {
       id: requested,
-      name: `${VENDOR} · ${requested}`,
+      // provider 名称固定为 TokenSpark；WorkBuddy 展示时会自行拼接模型 id，写进模型名会重复。
+      name: VENDOR,
       vendor: VENDOR,
       url,
       apiKey,

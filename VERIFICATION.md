@@ -318,7 +318,7 @@ curl -o /dev/null -w "%{http_code}" https://api.github.com/repos/octocat/Hello-W
 ### 10.3 构建环境说明与仍需人工确认
 
 - 本机宿主环境带 `ELECTRON_RUN_AS_NODE=1` 与 `NODE_OPTIONS=--require ...node-language-shim.cjs`，直接跑 `npm start` / `npm run pack` 会分别「起不来 GUI」和卡在解包；验证时清掉这两个变量，并用 `ELECTRON_MIRROR` / `ELECTRON_BUILDER_BINARIES_MIRROR` 与 `--config.electronDist=node_modules/electron/dist` 指向已下载的 Electron。这是宿主环境限制，不是应用代码问题。
-- 仍需人工确认：完全退出 WorkBuddy（含托盘）再启动后，下拉列表出现 `TokenSpark · glm-5.3-flash`；ChatGPT 网页 `Add custom MCP server` 需登录态手工操作；公网 HTTPS 隧道未验证（本机无 `cloudflared`）。
+- 仍需人工确认：完全退出 WorkBuddy（含托盘）再启动后，下拉列表出现 `TokenSpark` 模型条目（provider 名固定为 `TokenSpark`，不带模型名后缀）；ChatGPT 网页 `Add custom MCP server` 需登录态手工操作；公网 HTTPS 隧道未验证（本机无 `cloudflared`）。
 - 未对真实用户目录做还原操作；还原能力由自动化测试覆盖。原有 2 个模型的 Key 未被改动。
 
 ## 11. 0.1.4：ChatGPT 桌面端一键写入 config.toml 的依据与边界
