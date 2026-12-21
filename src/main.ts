@@ -247,7 +247,7 @@ async function verifyHealthCompat(options: any) { return core.verifyHealth(optio
 function createWindow() {
   mainWindow = new BrowserWindow({
     width: 900, height: 640, minWidth: 820, minHeight: 600, useContentSize: true,
-    title: 'TokenSpark Connect',
+    title: 'Token Spark Connect',
     icon: path.join(__dirname, '..', 'assets', 'icon.png'),
     backgroundColor: '#ffffff',
     webPreferences: {

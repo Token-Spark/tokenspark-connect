@@ -1,7 +1,7 @@
 /* 简体中文词条。新增语言：复制本文件改名，key 集合必须与 zh-CN 完全一致。 */
 window.TS_LOCALES = window.TS_LOCALES || {};
 window.TS_LOCALES['zh-CN'] = {
-  'app.title': 'TokenSpark Connect',
+  'app.title': 'Token Spark Connect',
   'app.subtitle': '为科研工作流接入 AI，一步完成',
   'app.clientsTitle': '选择要接入的智能体',
   'app.rescan': '重新检测',

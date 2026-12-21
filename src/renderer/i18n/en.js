@@ -1,7 +1,7 @@
 /* English strings. Key set must match zh-CN exactly; tests fail otherwise. */
 window.TS_LOCALES = window.TS_LOCALES || {};
 window.TS_LOCALES.en = {
-  'app.title': 'TokenSpark Connect',
+  'app.title': 'Token Spark Connect',
   'app.subtitle': 'Connect AI to your research workflow in one step',
   'app.clientsTitle': 'Choose an agent to connect',
   'app.rescan': 'Rescan',

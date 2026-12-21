@@ -62,8 +62,8 @@ const CATALOG = Object.freeze({
     'guide.chatgpt.step3': '到 Plugins 页点 +，选 Add custom MCP server，名称填 TokenSpark，Server URL 粘贴上面的地址。',
     'guide.chatgpt.step4': '认证按工作区允许的方式选择；保存前阅读风险提示并确认。',
     'guide.chatgpt.step5': '在对话里 @ 选 TokenSpark，让它调用一次 tokenspark_chat，返回内容才算接通。',
-    'config.codex.header': '# 本节由 TokenSpark Connect 写入，可用应用内的“还原”回滚；Key 为明文，请确认本机磁盘与备份安全。',
-    'config.codex.headerEnv': '# 本节由 TokenSpark Connect 写入，凭据从环境变量 TOKENSPARK_API_KEY 读取，可在应用内“还原”。',
+    'config.codex.header': '# 本节由 Token Spark Connect 写入，可用应用内的“还原”回滚；Key 为明文，请确认本机磁盘与备份安全。',
+    'config.codex.headerEnv': '# 本节由 Token Spark Connect 写入，凭据从环境变量 TOKENSPARK_API_KEY 读取，可在应用内“还原”。',
 
     'guide.chatgpt.warning': '这是人工填写参考，不是 ChatGPT 官方可导入格式。',
     'guide.chatgpt.token': '<在 ChatGPT 连接器设置中填写；不要分享真实 Key>',
@@ -130,8 +130,8 @@ const CATALOG = Object.freeze({
     'guide.chatgpt.step3': 'Open Plugins, press +, choose Add custom MCP server, name it TokenSpark and paste the URL.',
     'guide.chatgpt.step4': 'Pick the authentication your workspace allows, read the risk notice and confirm.',
     'guide.chatgpt.step5': 'In a chat, type @ and pick TokenSpark, then call tokenspark_chat once. Only a returned answer counts.',
-    'config.codex.header': '# Written by TokenSpark Connect. Roll back with Restore inside the app. The key is stored in plain text, so keep this disk and its backups safe.',
-    'config.codex.headerEnv': '# Written by TokenSpark Connect. Credentials come from the TOKENSPARK_API_KEY environment variable; roll back with Restore inside the app.',
+    'config.codex.header': '# Written by Token Spark Connect. Roll back with Restore inside the app. The key is stored in plain text, so keep this disk and its backups safe.',
+    'config.codex.headerEnv': '# Written by Token Spark Connect. Credentials come from the TOKENSPARK_API_KEY environment variable; roll back with Restore inside the app.',
 
     'guide.chatgpt.warning': 'This is a manual reference, not an importable ChatGPT format.',
     'guide.chatgpt.token': '<Fill in under ChatGPT connector settings; never share a real key>',

@@ -39,7 +39,7 @@
   },
   "build": {
     "appId": "com.tokenspark.connect",
-    "productName": "tokenspark-connect",
+    "productName": "Token Spark Connect",
     "asar": true,
     "electronLanguages": ["en-US", "zh-CN"],
     "compression": "maximum",
@@ -60,7 +60,7 @@
       "perMachine": false,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "tokenspark-connect"
+      "shortcutName": "Token Spark Connect"
     },
     "win": {
       "target": [
@@ -81,7 +81,7 @@
       "icon": "assets/icon.png"
     },
     "dmg": {
-      "title": "tokenspark-connect ${version}"
+      "title": "Token Spark Connect ${version}"
     },
     "linux": {
       "target": [],

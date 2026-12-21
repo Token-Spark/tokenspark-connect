@@ -9,7 +9,7 @@ async function main() {
   const key = 'sk-gui-e2e-secret-never-real';
   let pages;
   for (let attempt = 0; attempt < 40; attempt += 1) {
-    try { pages = await (await fetch('http://127.0.0.1:9222/json')).json(); if (pages.some((item) => item.type === 'page' && item.title === 'TokenSpark Connect')) break; } catch {}
+    try { pages = await (await fetch('http://127.0.0.1:9222/json')).json(); if (pages.some((item) => item.type === 'page' && item.title === 'Token Spark Connect')) break; } catch {}
     await new Promise((resolve) => setTimeout(resolve, 250));
   }
   const page = pages && pages.find((item) => item.type === 'page');
@@ -36,7 +36,7 @@ async function main() {
     });
   }
   const title = await evaluate('document.title');
-  assert.equal(title, 'TokenSpark Connect');
+  assert.equal(title, 'Token Spark Connect');
   await evaluate('new Promise(resolve => setTimeout(resolve, 800))');
   const cards = await evaluate('document.querySelectorAll(".client-card").length');
   assert.equal(cards, 4);

@@ -109,8 +109,8 @@ test('主进程：zh-CN 与 en 目录对齐，状态标签与 Codex 注释随语
   const options = { apiKey: KEY, model: 'glm-5.3-flash', authMode: 'inline', apiBaseUrl: 'https://tokenspark.uno/v1' };
   const zhToml = buildCodexToml('', { ...options, locale: 'zh-CN' });
   const enToml = buildCodexToml('', { ...options, locale: 'en' });
-  assert.match(zhToml, /# 本节由 TokenSpark Connect 写入/);
-  assert.match(enToml, /# Written by TokenSpark Connect/);
+  assert.match(zhToml, /# 本节由 Token Spark Connect 写入/);
+  assert.match(enToml, /# Written by Token Spark Connect/);
   assert.equal(CJK.test(enToml.replace(/"[^"]*"/g, '""')), false, '英文配置里不应出现中文注释');
 });
 
@@ -135,8 +135,8 @@ test('主进程：切换语言后状态标签、警告与 diff 同步，并持�
   write(codexPath(env), 'model = "gpt-5"\n');
   manager.setLocale('en');
   const codexPlan = manager.preview('codex', { apiKey: KEY, model: 'glm-5.3-flash' });
-  assert.ok(codexPlan.files[0].diff.includes('# Written by TokenSpark Connect'));
+  assert.ok(codexPlan.files[0].diff.includes('# Written by Token Spark Connect'));
   manager.setLocale('zh-CN');
   const codexZh = manager.preview('codex', { apiKey: KEY, model: 'glm-5.3-flash' });
-  assert.ok(codexZh.files[0].diff.includes('# 本节由 TokenSpark Connect 写入'));
+  assert.ok(codexZh.files[0].diff.includes('# 本节由 Token Spark Connect 写入'));
 });
