@@ -8,7 +8,6 @@ const $ = (id) => document.getElementById(id);
 const ICONS = { 'claude-code': 'CC', codex: 'CX', chatgpt: 'GPT', workbuddy: 'WB' };
 const STAGE_ORDER = ['backup', 'write', 'verify'];
 const DEFAULT_MODEL = 'glm-5.3-flash';
-const MODEL_LIST_ID = 'tokenspark-model-options';
 // ChatGPT 桌面端与 Codex 共用 ~/.codex/config.toml，两张卡功能重合：
 // 只渲染 chatgpt 那张（写入是超集，额外带桌面端模型发现开关），隐藏 codex 卡。
 const HIDDEN_CLIENT_IDS = new Set(['codex']);
@@ -79,18 +78,45 @@ function preferredModel() {
   return list[0] || DEFAULT_MODEL;
 }
 
-function renderModelOptions() {
-  const datalist = $(MODEL_LIST_ID);
-  if (!datalist) return;
-  datalist.replaceChildren();
+function closeModelMenus() {
+  for (const menu of document.querySelectorAll('.model-menu')) {
+    menu.classList.add('hidden');
+    menu.classList.remove('drop-up');
+    const combo = menu.closest('.model-combo');
+    if (!combo) continue;
+    const input = combo.querySelector('.model-input');
+    const toggle = combo.querySelector('.model-toggle');
+    if (input) input.setAttribute('aria-expanded', 'false');
+    if (toggle) toggle.setAttribute('aria-expanded', 'false');
+  }
+}
+
+/** 自绘候选列表：不像原生 datalist 那样按输入值过滤，始终展示 /v1/models 的完整目录。 */
+function fillModelMenu(menu, input, client) {
+  menu.replaceChildren();
   const list = Array.isArray(state.models) ? state.models : [];
-  const ids = list.includes(DEFAULT_MODEL) || list.length === 0
-    ? list
-    : [DEFAULT_MODEL, ...list];
-  for (const id of ids) {
-    const option = document.createElement('option');
-    option.value = id;
-    datalist.append(option);
+  const head = document.createElement('div');
+  head.className = 'model-menu-head';
+  head.textContent = list.length ? t('model.available', { count: i18n.number(list.length) }) : t('model.empty');
+  menu.append(head);
+  for (const id of list) {
+    const option = document.createElement('button');
+    option.type = 'button';
+    option.className = 'model-option';
+    option.setAttribute('role', 'option');
+    option.setAttribute('data-model-option', id);
+    option.title = id;
+    option.textContent = id;
+    const selected = input.value.trim() === id;
+    option.classList.toggle('selected', selected);
+    option.setAttribute('aria-selected', selected ? 'true' : 'false');
+    option.addEventListener('click', () => {
+      input.value = id;
+      state.selectedModels[client.id] = id;
+      closeModelMenus();
+      input.focus();
+    });
+    menu.append(option);
   }
 }
 
@@ -101,18 +127,91 @@ function modelRow(client) {
   label.className = 'model-label';
   label.htmlFor = `model-${client.id}`;
   label.textContent = t('model.label');
+
+  const combo = document.createElement('div');
+  combo.className = 'model-combo';
+
   const input = document.createElement('input');
   input.className = 'model-input';
   input.id = `model-${client.id}`;
   input.type = 'text';
   input.autocomplete = 'off';
   input.spellcheck = false;
-  input.setAttribute('list', MODEL_LIST_ID);
   input.setAttribute('data-model-for', client.id);
+  input.setAttribute('role', 'combobox');
+  input.setAttribute('aria-autocomplete', 'list');
+  input.setAttribute('aria-expanded', 'false');
+  input.setAttribute('aria-controls', `model-menu-${client.id}`);
   input.disabled = state.busy;
   input.value = state.selectedModels[client.id] || preferredModel();
-  input.addEventListener('input', () => { state.selectedModels[client.id] = input.value.trim(); });
-  row.append(label, input);
+
+  const toggle = document.createElement('button');
+  toggle.type = 'button';
+  toggle.className = 'model-toggle';
+  toggle.setAttribute('data-model-toggle-for', client.id);
+  toggle.setAttribute('aria-label', t('model.choose'));
+  toggle.setAttribute('aria-haspopup', 'listbox');
+  toggle.setAttribute('aria-expanded', 'false');
+  toggle.title = t('model.choose');
+  toggle.disabled = state.busy;
+
+  const menu = document.createElement('div');
+  menu.className = 'model-menu hidden';
+  menu.id = `model-menu-${client.id}`;
+  menu.setAttribute('role', 'listbox');
+  menu.setAttribute('data-model-menu-for', client.id);
+
+  input.addEventListener('input', () => {
+    state.selectedModels[client.id] = input.value.trim();
+    const current = input.value.trim();
+    for (const option of menu.querySelectorAll('.model-option')) {
+      const selected = option.getAttribute('data-model-option') === current;
+      option.classList.toggle('selected', selected);
+      option.setAttribute('aria-selected', selected ? 'true' : 'false');
+    }
+  });
+
+  function openMenu(focusOption) {
+    closeModelMenus();
+    fillModelMenu(menu, input, client);
+    menu.classList.remove('hidden');
+    input.setAttribute('aria-expanded', 'true');
+    toggle.setAttribute('aria-expanded', 'true');
+    const rect = combo.getBoundingClientRect();
+    const spaceBelow = window.innerHeight - rect.bottom;
+    const spaceAbove = rect.top;
+    if (spaceBelow < menu.offsetHeight + 8 && spaceAbove > spaceBelow) menu.classList.add('drop-up');
+    const selected = menu.querySelector('.model-option.selected') || menu.querySelector('.model-option');
+    if (focusOption && selected) selected.focus();
+    else if (selected && typeof selected.scrollIntoView === 'function') selected.scrollIntoView({ block: 'nearest' });
+  }
+
+  toggle.addEventListener('click', (event) => {
+    event.stopPropagation();
+    if (menu.classList.contains('hidden')) openMenu(false);
+    else closeModelMenus();
+  });
+  input.addEventListener('click', () => {
+    if (menu.classList.contains('hidden')) openMenu(false);
+  });
+  input.addEventListener('keydown', (event) => {
+    if (event.key === 'ArrowDown') { event.preventDefault(); openMenu(true); }
+    else if (event.key === 'Escape') closeModelMenus();
+  });
+  menu.addEventListener('keydown', (event) => {
+    const options = [...menu.querySelectorAll('.model-option')];
+    if (!options.length) {
+      if (event.key === 'Escape') { closeModelMenus(); input.focus(); }
+      return;
+    }
+    const index = options.indexOf(document.activeElement);
+    if (event.key === 'ArrowDown') { event.preventDefault(); options[(index + 1 + options.length) % options.length].focus(); }
+    else if (event.key === 'ArrowUp') { event.preventDefault(); options[(index - 1 + options.length) % options.length].focus(); }
+    else if (event.key === 'Escape') { event.preventDefault(); closeModelMenus(); input.focus(); }
+  });
+
+  combo.append(input, toggle, menu);
+  row.append(label, combo);
   return row;
 }
 
@@ -450,7 +549,6 @@ function renderClients() {
     card.append(bottom);
     root.append(card);
   }
-  renderModelOptions();
 }
 
 function render() {
@@ -600,6 +698,10 @@ function switchLocale(code) {
   }
   render();
 }
+
+document.addEventListener('click', (event) => {
+  if (!(event.target instanceof Element) || !event.target.closest('.model-combo')) closeModelMenus();
+});
 
 $('connect-key').addEventListener('click', async () => {
   const input = $('api-key');
