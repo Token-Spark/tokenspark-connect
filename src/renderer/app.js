@@ -7,9 +7,12 @@ const $ = (id) => document.getElementById(id);
 
 const ICONS = { 'claude-code': 'CC', codex: 'CX', chatgpt: 'GPT', workbuddy: 'WB' };
 const STAGE_ORDER = ['backup', 'write', 'verify'];
+const DEFAULT_MODEL = 'glm-5.3-flash';
+const MODEL_LIST_ID = 'tokenspark-model-options';
 // ChatGPT 桌面端与 Codex 共用 ~/.codex/config.toml，两张卡功能重合：
 // 只渲染 chatgpt 那张（写入是超集，额外带桌面端模型发现开关），隐藏 codex 卡。
 const HIDDEN_CLIENT_IDS = new Set(['codex']);
+const MODEL_CLIENT_IDS = new Set(['claude-code', 'codex', 'chatgpt', 'workbuddy']);
 
 const state = {
   locale: i18n.locale,
@@ -26,7 +29,8 @@ const state = {
   guideClient: null,
   guideGenerated: false,
   guide: null,
-  models: null,
+  models: [],
+  selectedModels: {},
   diffs: {},
   errors: {},
   toastSpec: null,
@@ -63,6 +67,55 @@ function healthText(health) {
   return t('health.unknown');
 }
 
+/** 远端模型目录只在这里落库：健康检查 / bootstrap 都会带回来，下拉直接复用。 */
+function updateModelsFromHealth(health) {
+  const list = health && Array.isArray(health.models) ? health.models : [];
+  state.models = list.filter((id) => typeof id === 'string' && id.trim());
+}
+
+function preferredModel() {
+  const list = state.models;
+  if (list.includes(DEFAULT_MODEL)) return DEFAULT_MODEL;
+  return list[0] || DEFAULT_MODEL;
+}
+
+function renderModelOptions() {
+  const datalist = $(MODEL_LIST_ID);
+  if (!datalist) return;
+  datalist.replaceChildren();
+  const list = Array.isArray(state.models) ? state.models : [];
+  const ids = list.includes(DEFAULT_MODEL) || list.length === 0
+    ? list
+    : [DEFAULT_MODEL, ...list];
+  for (const id of ids) {
+    const option = document.createElement('option');
+    option.value = id;
+    datalist.append(option);
+  }
+}
+
+function modelRow(client) {
+  const row = document.createElement('div');
+  row.className = 'model-row';
+  const label = document.createElement('label');
+  label.className = 'model-label';
+  label.htmlFor = `model-${client.id}`;
+  label.textContent = t('model.label');
+  const input = document.createElement('input');
+  input.className = 'model-input';
+  input.id = `model-${client.id}`;
+  input.type = 'text';
+  input.autocomplete = 'off';
+  input.spellcheck = false;
+  input.setAttribute('list', MODEL_LIST_ID);
+  input.setAttribute('data-model-for', client.id);
+  input.disabled = state.busy;
+  input.value = state.selectedModels[client.id] || preferredModel();
+  input.addEventListener('input', () => { state.selectedModels[client.id] = input.value.trim(); });
+  row.append(label, input);
+  return row;
+}
+
 function toast(spec, isError = false) {
   clearTimeout(toastTimer);
   state.toastSpec = typeof spec === 'string' ? { key: spec } : spec;
@@ -95,10 +148,6 @@ function makeButton(labelKey, className, handler, options = {}) {
 }
 
 function pillSpec(client) {
-  // 写盘后仍需重启才生效的两张卡，单独一个文案，别让它看起来和「已接入」一样。
-  if ((client.id === 'workbuddy' || client.id === 'chatgpt') && client.state === 'tokenspark_pending') {
-    return ['pill.writtenRestart', 'info'];
-  }
   const map = {
     not_installed: ['pill.not_installed', 'neutral'],
     installed_unconfigured: ['pill.installed_unconfigured', 'neutral'],
@@ -396,10 +445,12 @@ function renderClients() {
       }));
     }
 
+    if (MODEL_CLIENT_IDS.has(client.id)) bottom.append(modelRow(client));
     bottom.append(capability, actions);
     card.append(bottom);
     root.append(card);
   }
+  renderModelOptions();
 }
 
 function render() {
@@ -439,8 +490,8 @@ async function connect(client) {
   setStage('backup');
   await holdStage();
   try {
-    const writesModel = client.id === 'codex' || client.id === 'workbuddy' || client.id === 'chatgpt';
-    const plan = await api.preview(client.id, { model: writesModel ? 'glm-5.3-flash' : '', authMode: 'inline' });
+    const model = MODEL_CLIENT_IDS.has(client.id) ? (state.selectedModels[client.id] || preferredModel()) : '';
+    const plan = await api.preview(client.id, { model, authMode: 'inline' });
     state.diffs[client.id] = plan.files.map((file) => `${file.path}\n${file.diff}`).join('\n\n');
     await api.apply(plan.id, { consent: true });
     await holdStage();
@@ -449,6 +500,7 @@ async function connect(client) {
     const result = await api.verify();
     state.clients = result.clients;
     state.health = result.health;
+    updateModelsFromHealth(result.health);
     if (!result.health.ok) {
       state.errors[client.id] = t('error.healthFailed', { message: healthText(result.health) });
       toast({ key: 'toast.savedVerifyFailed' }, true);
@@ -459,8 +511,10 @@ async function connect(client) {
       state.keyMessageSpec = count ? { key: 'status.models', vars: { count } } : null;
       syncChrome();
       const current = state.clients.find((item) => item.id === client.id);
-      if (current && current.state === 'connected') toast({ key: 'toast.connected', vars: { name: client.name } });
-      else toast({ key: 'toast.pending' });
+      if (current && current.state === 'connected') {
+        const needsRestart = client.id === 'chatgpt' || client.id === 'workbuddy';
+        toast({ key: needsRestart ? 'toast.connectedRestart' : 'toast.connected', vars: { name: client.name } });
+      } else toast({ key: 'toast.pending' });
     }
   } catch (error) {
     state.errors[client.id] = errorText(error);
@@ -560,6 +614,7 @@ $('connect-key').addEventListener('click', async () => {
     const result = await api.verify();
     state.clients = result.clients;
     state.health = result.health;
+    updateModelsFromHealth(result.health);
     if (!result.health.ok) {
       showHealth(healthText(result.health));
       setConnectionChrome(false, null);
@@ -607,9 +662,10 @@ $('status-entry').addEventListener('click', async () => {
     const result = await api.verify();
     state.clients = result.clients;
     state.health = result.health;
+    updateModelsFromHealth(result.health);
     if (!result.health.ok) showHealth(healthText(result.health));
     else clearHealth();
-    renderClients();
+    render();
   } catch (error) { toast(errorText(error), true); }
 });
 
@@ -649,6 +705,7 @@ i18n.onChange(() => retranslateToast());
     state.masked = bootstrap.key.masked || '';
     state.keyNote = bootstrap.key.note || 'none';
     state.health = bootstrap.health || null;
+    updateModelsFromHealth(bootstrap.health);
     i18n.setLocale(bootstrap.locale || 'zh-CN');
     state.locale = i18n.locale;
     $('version').textContent = `v${bootstrap.version}`;

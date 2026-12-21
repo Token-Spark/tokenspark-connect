@@ -10,7 +10,8 @@
 
 - 三张卡：「一键接入」→ 自动备份 → 写入 → 真实 `/v1/models` 健康检查 → 失败可整文件还原。
 - Codex / ChatGPT 合并卡：两者共用 `~/.codex/config.toml`，一个主按钮写入 `model_providers.tokenspark` + `[features] api_key_model_discovery = true`（桌面端模型选择器靠它拉取远程目录）；Codex CLI 命令行仍可用 `--client codex` 单独配置。
-- WorkBuddy / ChatGPT 桌面端只到「已写入 · 需重启」：要完全退出（含托盘）再启动，模型才进下拉列表，工具读不到它们的运行时状态，所以不显示成「已接入」。
+- 每张可写入的卡片都有一个「接入模型」输入框：验证 Key 后自动从 `/v1/models` 拉取候选目录（最多 200 项），可直接选择或在框里输入自定义模型 ID；写入时按所选模型配置，不再固定 `glm-5.3-flash`。
+- WorkBuddy / ChatGPT 桌面端：配置写入且 API 健康检查通过后即显示「已接入 · 验证通过」。客户端本身要完全退出（含托盘）再启动，模型才进下拉列表；这条作为卡片内的提示保留，不再阻塞主状态。
 - 每张卡底部有能力徽标：`一键写入`；合并卡另有一个「生成并复制 MCP 配置」次要入口，给没有桌面端、只能用网页版的用户。
 - 底部提供备份位置、诊断导出和日志入口；诊断与预览不显示完整 Key。
 
@@ -34,8 +35,8 @@
 |---|---|---|---|---|
 | Claude Code | 已实现 | 已实现 | TokenSpark `/v1/models` 成功后才标“已接入可用” | 写入官方 `settings.json`；清理冲突 env 可在备份恢复 |
 | Codex | 已实现 | 已实现 | 同上 | 支持 TOML 内联 Key 或环境变量；`auth.json` 只读守卫，不覆盖现有 OpenAI 登录 |
-| WorkBuddy | 已实现 | 已实现（写 `models.json`） | 只到「已写入 · 需重启」；即使 API 健康检查通过也不标“已接入” | 写官方本地 `models.json`（Key 明文，官方存储方式）；改完需完全退出重启；模型 ID 必须在 TokenSpark 可用列表里 |
-| Codex / ChatGPT 桌面端（合并卡） | 已实现（内置 Codex，共用 `config.toml`） | 已实现（写 `~/.codex/config.toml`） | 只到「已写入 · 需重启」；即使 API 健康检查通过也不标“已接入” | 与 Codex 共用同一份配置和同一张 provider 表；完全退出重启才生效；模型 ID 必须在 TokenSpark 可用列表里 |
+| WorkBuddy | 已实现 | 已实现（写 `models.json`） | `/v1/models` 健康检查通过即标“已接入”，重启提示单独保留 | 写官方本地 `models.json`（Key 明文，官方存储方式）；改完需完全退出重启；模型 ID 必须在 TokenSpark 可用列表里 |
+| Codex / ChatGPT 桌面端（合并卡） | 已实现（内置 Codex，共用 `config.toml`） | 已实现（写 `~/.codex/config.toml`） | `/v1/models` 健康检查通过即标“已接入”，重启提示单独保留 | 与 Codex 共用同一份配置和同一张 provider 表；完全退出重启才生效；模型 ID 必须在 TokenSpark 可用列表里 |
 | ChatGPT 网页版 | 恒可用 | 不做，只生成 + 复制 MCP 字段 | 永不标“已接入” | 合并卡内的次要入口；网页版没有 base_url / API 端点设置项，唯一入口是自定义 MCP 连接器，且需公网 HTTPS |
 
 ## 4. 实际配置路径与字段
@@ -57,14 +58,14 @@
 }
 ```
 
-`ANTHROPIC_MODEL` 只有在 CLI 通过 `--model` 指定默认模型时才写入。现有其他字段保留。
+GUI 卡片里的「接入模型」非空时写入 `ANTHROPIC_MODEL`；CLI 仍可用 `--model` 指定。现有其他字段保留。
 
 ### Codex
 
 路径：`$CODEX_HOME/config.toml`，未设置时为 `~/.codex/config.toml`。
 
 ```toml
-model = "glm-5.3-flash" # GUI 默认值；CLI 可用 --model 修改
+model = "glm-5.3-flash" # GUI 默认值，可在卡片里改；CLI 可用 --model 修改
 model_provider = "tokenspark"
 
 [model_providers.tokenspark]

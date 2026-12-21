@@ -84,10 +84,10 @@ test('WorkBuddy：合并写入 models.json，保留其他模型，只到待验',
   assert.equal(pending.canApply, true);
   assert.ok(pending.warnings.some((warning) => warning.includes('完全退出')));
   assert.ok(pending.warnings.some((warning) => warning.includes('明文')));
-  // 健康检查通过也不等于 WorkBuddy 已加载新配置：必须停在「待验证」，等用户重启后自己确认。
+  // 配置正确 + 健康检查通过即「已接入」；重启提示保留，不再阻塞主状态。
   const healthy = manager.scan({ health: { ok: true } }).find((c) => c.id === 'workbuddy');
-  assert.equal(healthy.state, STATES.PENDING);
-  assert.notEqual(healthy.state, STATES.CONNECTED);
+  assert.equal(healthy.state, STATES.CONNECTED);
+  assert.ok(healthy.warnings.some((warning) => warning.includes('完全退出')));
 });
 
 test('WorkBuddy：Windows 真机顶层数组 schema 可检测并一键追加', async (t) => {
@@ -144,7 +144,7 @@ test('WorkBuddy：指向他处与旧版 ~/.codebuddy 兼容识别', async (t) =>
   assert.ok(legacy.warnings.some((warning) => warning.includes('.codebuddy')));
 });
 
-test('ChatGPT：桌面端共用 config.toml 一键写入，写盘后仍需重启、永不假装已接入', async (t) => {
+test('ChatGPT：桌面端共用 config.toml 一键写入，验证通过后标记已接入并保留重启提示', async (t) => {
   const { manager, env, root } = fixture(t);
   const exe = path.join(root, 'LocalAppData', 'Microsoft', 'WindowsApps', 'ChatGPT.exe');
   // 让候选路径在 win32 语义下命中；路径内容只是检测 fixture。
@@ -156,11 +156,26 @@ test('ChatGPT：桌面端共用 config.toml 一键写入，写盘后仍需重启
   const plan = manager.preview('chatgpt', { apiKey: KEY, model: 'glm-5.3-flash' });
   await manager.apply(plan.id, { consent: true });
   const after = manager.scan({ health: { ok: true } }).find((c) => c.id === 'chatgpt');
-  assert.equal(after.state, STATES.PENDING);
-  assert.notEqual(after.state, STATES.CONNECTED);
+  assert.equal(after.state, STATES.CONNECTED);
   assert.equal(after.capability, 'config_write');
   assert.ok(after.warnings.some((warning) => warning.includes('再启动') || warning.includes('重启')));
   assert.ok(fs.readFileSync(codexPath(env), 'utf8').includes('api_key_model_discovery = true'));
   // 桌面程序本体文件不能被改动。
   assert.equal(fs.readFileSync(exe, 'utf8'), 'fixture');
+});
+
+test('模型选择：用户指定的模型 ID 写进各客户端配置', async (t) => {
+  const chosen = 'deepseek-v3-custom';
+  const cases = [
+    ['claude-code', claudePath, (text) => assert.equal(JSON.parse(text).env.ANTHROPIC_MODEL, chosen)],
+    ['codex', codexPath, (text) => assert.match(text, new RegExp(`model = "${chosen}"`))],
+    ['chatgpt', codexPath, (text) => assert.match(text, new RegExp(`model = "${chosen}"`))],
+    ['workbuddy', workbuddyPath, (text) => assert.equal(JSON.parse(text).models[0].id, chosen)]
+  ];
+  for (const [clientId, pathOf, check] of cases) {
+    const context = fixture(t);
+    const plan = context.manager.preview(clientId, { apiKey: KEY, model: chosen });
+    await context.manager.apply(plan.id, { consent: true });
+    check(fs.readFileSync(pathOf(context.env), 'utf8'));
+  }
 });

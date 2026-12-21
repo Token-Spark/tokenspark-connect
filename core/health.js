@@ -1,6 +1,9 @@
 const { normalizeBaseUrl } = require('./paths');
 const { redactSecrets } = require('./redact');
 
+// 模型目录只在界面下拉里用，限量避免超大响应撑爆 IPC 与渲染层。
+const MAX_MODEL_IDS = 200;
+
 async function verifyHealth({ baseUrl, apiKey, fetchImpl = globalThis.fetch, timeoutMs = 12000, logger = null }) {
   const normalized = normalizeBaseUrl(baseUrl);
   if (!normalized) return { ok: false, code: 'INVALID_BASE_URL', message: 'API 地址无效，只支持 HTTP/HTTPS。' };
@@ -26,14 +29,19 @@ async function verifyHealth({ baseUrl, apiKey, fetchImpl = globalThis.fetch, tim
     if (!response.ok) return { ok: false, code: 'HTTP_ERROR', status: response.status, elapsedMs, message: `健康检查返回 HTTP ${response.status}：${redactSecrets(body.slice(0, 8192), [apiKey]).slice(0, 300)}` };
     let modelCount = null;
     let modelSample = [];
+    let models = [];
     try {
       const parsed = JSON.parse(body);
       if (Array.isArray(parsed.data)) {
         modelCount = parsed.data.length;
-        modelSample = parsed.data.slice(0, 8).map((model) => typeof model === 'string' ? model : model.id).filter(Boolean);
+        models = parsed.data
+          .map((model) => typeof model === 'string' ? model : model && model.id)
+          .filter((id) => typeof id === 'string' && id.trim())
+          .slice(0, MAX_MODEL_IDS);
+        modelSample = models.slice(0, 8);
       }
     } catch { /* 200 但响应不是模型 JSON 时仍只报告 HTTP 可达，不伪造模型数量。 */ }
-    const result = { ok: true, code: 'OK', status: response.status, elapsedMs, modelCount, modelSample, message: 'TokenSpark /v1/models 请求成功，API Key 已通过服务端验证。' };
+    const result = { ok: true, code: 'OK', status: response.status, elapsedMs, modelCount, modelSample, models, message: 'TokenSpark /v1/models 请求成功，API Key 已通过服务端验证。' };
     if (logger) logger.info('health.success', { status: result.status, elapsedMs, modelCount });
     return result;
   } catch (error) {

@@ -49,11 +49,13 @@ test('ChatGPT：一键写入共用 config.toml，含 features 开关与脱敏 di
   assert.match(written, /\[features\]/);
   assert.match(written, /api_key_model_discovery = true/);
 
-  // 写盘后仍需重启，且不能因健康检查通过就标「已接入」。
-  const pending = manager.scan({ health: { ok: true } }).find((c) => c.id === 'chatgpt');
-  assert.equal(pending.state, STATES.PENDING);
-  assert.notEqual(pending.state, STATES.CONNECTED);
-  assert.equal(pending.capability, 'config_write');
+  // 配置正确 + 健康检查通过即「已接入」；重启提示仍在 warnings 里，但不阻塞主状态。
+  const connected = manager.scan({ health: { ok: true } }).find((c) => c.id === 'chatgpt');
+  assert.equal(connected.state, STATES.CONNECTED);
+  assert.ok(connected.warnings.some((warning) => warning.includes('再启动') || warning.includes('重启')));
+  assert.equal(connected.capability, 'config_write');
+  // 没有健康结果时仍是待验证，不假报成功。
+  assert.equal(manager.scan().find((c) => c.id === 'chatgpt').state, STATES.PENDING);
 
   // 还原后回到「已安装，未配置」。
   await manager.restoreLatest('chatgpt');

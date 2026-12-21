@@ -121,6 +121,15 @@ function registerIpc() {
   handle('app:bootstrap', async () => {
     const key = await getApiKey();
     const status = await keyStatus();
+    // 已保存 Key 时启动就验证一次：让「已接入」在重开应用后依然成立，并把模型目录带进界面。
+    // 网络失败不阻塞启动，仅记录日志，交由用户手动「重新检测」。
+    if (key && !lastHealth) {
+      try {
+        lastHealth = await verifyHealthCompat({ baseUrl: core.DEFAULT_API_BASE_URL, apiKey: key, logger });
+      } catch (error: any) {
+        logger.warn('health.bootstrap_failed', { message: String(error && error.message || error) });
+      }
+    }
     return {
       version: app.getVersion(), platform: process.platform,
       apiBaseUrl: core.DEFAULT_API_BASE_URL, mcpUrl: core.DEFAULT_MCP_URL,
@@ -128,7 +137,8 @@ function registerIpc() {
       logFile: path.join(app.getPath('userData'), 'logs', 'connect.log'),
       locale: await currentLocale(), locales: SUPPORTED_LOCALES,
       key: { ...status, masked: maskKeyOf(key) },
-      clients: manager.scan(),
+      health: lastHealth,
+      clients: manager.scan({ health: lastHealth }),
       limits: {
         chatgpt: 'config_write',
         workbuddy: 'config_write'

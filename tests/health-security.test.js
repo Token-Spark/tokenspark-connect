@@ -13,6 +13,16 @@ test('健康检查：200 才成功，并提取模型数量', async () => {
   assert.equal(result.ok, true);
   assert.equal(result.modelCount, 2);
   assert.deepEqual(result.modelSample, ['gpt-test', 'claude-test']);
+  assert.deepEqual(result.models, ['gpt-test', 'claude-test']);
+});
+
+test('健康检查：模型目录去重去空、限量，供界面下拉使用', async () => {
+  const data = Array.from({ length: 300 }, (_, index) => ({ id: `model-${index}` }))
+    .concat([{ id: '  ' }, { name: 'no-id' }, 'plain-id']);
+  const result = await verifyHealth({ apiKey: KEY, baseUrl: 'https://tokenspark.uno/v1', fetchImpl: async () => new Response(JSON.stringify({ data }), { status: 200 }) });
+  assert.equal(result.modelCount, 303);
+  assert.equal(result.models.length, 200, '下拉目录限量 200，避免撑爆 IPC');
+  assert.deepEqual(result.modelSample, result.models.slice(0, 8));
 });
 
 test('健康检查：真实大目录响应也能数出模型数量', async () => {

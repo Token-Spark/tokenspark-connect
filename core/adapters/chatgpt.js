@@ -89,9 +89,9 @@ class ChatGptAdapter {
         result.state = STATES.ERROR;
         result.warnings.push(msg(this.locale, 'warn.codex.missingCredential'));
       } else {
-        // 写盘 ≠ 桌面端加载：必须完全退出（含托盘）重启才生效，且我们读不到运行时状态，
-        // 所以即使 API 健康检查通过也只停在 PENDING，绝不标「已接入」。
-        result.state = STATES.PENDING;
+        // 配置已指向 TokenSpark 且 API 健康检查通过，即视为「已接入」：写入内容正确、Key 可用。
+        // 桌面端仍需完全退出（含托盘）重启才会加载新模型，这条作为提示保留，不再阻塞主状态。
+        result.state = health && health.ok ? STATES.CONNECTED : STATES.PENDING;
         result.details.push(msg(this.locale, 'detail.chatgpt.written', { model: parsed.model || DEFAULT_MODEL_ID }));
         result.warnings.push(msg(this.locale, 'detail.chatgpt.restart'));
         result.warnings.push(msg(this.locale, 'warn.chatgpt.keyInConfig', { path: config }));

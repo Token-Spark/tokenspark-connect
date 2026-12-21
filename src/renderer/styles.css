@@ -127,6 +127,12 @@ h1 { margin: 0 0 3px; font-size: 16px; line-height: 1.2; letter-spacing: -.2px; 
 .mode-badge.mcp { background: #fbf0dc; color: #7a5210; }
 .card-actions { display: flex; align-items: center; justify-content: flex-end; gap: 12px; }
 .card-actions .text-button { font-size: 11px; }
+/* 模型选择：宽输入 + 窄标签，点开有远端目录候选，也可直接输入自定义模型 ID。 */
+.model-row { display: flex; align-items: center; gap: 8px; }
+.model-label { flex: 0 0 auto; color: var(--text-soft); font-size: 11px; white-space: nowrap; }
+.model-input { flex: 1 1 auto; min-width: 0; height: 28px; padding: 0 9px; border: 1px solid var(--surface-3); border-radius: 7px; background: #ffffff; color: var(--text); font-size: 12px; }
+.model-input:focus { border-color: var(--primary-border); box-shadow: 0 0 0 1px var(--focus-ring), 0 0 0 4px rgba(157, 178, 255, .16); }
+.model-input:disabled { background: var(--disabled-bg); border-color: var(--disabled-border); color: var(--disabled-fg); cursor: not-allowed; }
 .diff-link { margin: 6px 0 0 36px; }
 .diff-link summary { display: inline-flex; align-items: center; gap: 3px; padding: 2px 6px; margin-left: -6px; border-radius: 6px; color: var(--text-soft); font-size: 11px; cursor: pointer; list-style: none; transition: background .14s ease, color .14s ease; }
 .diff-link summary::-webkit-details-marker { display: none; }

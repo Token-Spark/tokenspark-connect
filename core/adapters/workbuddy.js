@@ -127,9 +127,8 @@ class WorkBuddyAdapter {
           result.state = STATES.ERROR;
           result.warnings.push(msg(this.locale, 'warn.workbuddy.missingKey', { id: matching.id }));
         } else {
-          // 只写了文件不等于生效：WorkBuddy 要完全退出重启才读新模式，而我们读不到它的运行时状态，
-          // 所以即使 API 健康检查通过也只停在「已写入 · 需重启」，绝不显示成「已接入」。
-          result.state = STATES.PENDING;
+          // 配置已指向 TokenSpark 且 API 健康检查通过，即视为「已接入」；重启仅作为提示保留。
+          result.state = health && health.ok ? STATES.CONNECTED : STATES.PENDING;
           result.details.push(`已写入模型：${matching.id}`);
           result.warnings.push(msg(this.locale, 'detail.workbuddy.restart'));
           result.warnings.push(msg(this.locale, 'warn.workbuddy.keyInModels', { path: config }));
