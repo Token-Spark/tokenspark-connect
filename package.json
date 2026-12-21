@@ -41,6 +41,8 @@
     "appId": "com.tokenspark.connect",
     "productName": "tokenspark-connect",
     "asar": true,
+    "electronLanguages": ["en-US", "zh-CN"],
+    "compression": "maximum",
     "files": [
       "dist/**/*",
       "core/**/*",
