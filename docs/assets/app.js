@@ -13,7 +13,8 @@
     manifest: null,
     source: '',
     hasToken: Boolean(source.getToken()),
-    needsToken: false
+    needsToken: false,
+    empty: false
   };
 
   function describeLoad(hasToken) {
@@ -24,8 +25,9 @@
 
   function describeResult(result) {
     if (result.source === 'github') return '自动同步自 GitHub Releases，选择操作系统即可下载。';
+    if (result.empty) return 'GitHub Releases 暂未发布可用安装包，已展示本地打包清单；发布 Release 后将自动同步实时版本。';
     if (result.needsToken) return 'GitHub Releases 需要授权访问，已展示本地打包清单；可配置只读 Token 获取实时 Release。';
-    return 'GitHub Releases 暂未发布可用安装包，已展示本地打包清单；发布 Release 后将自动同步实时版本。';
+    return 'GitHub Releases 暂不可用，已展示本地打包清单。';
   }
 
   function renderFromState() {
@@ -34,7 +36,8 @@
       source: state.source,
       platform: state.platform,
       hasToken: state.hasToken,
-      needsToken: state.needsToken
+      needsToken: state.needsToken,
+      empty: state.empty
     });
   }
 
@@ -45,6 +48,7 @@
       state.source = result.source;
       state.hasToken = Boolean(source.getToken());
       state.needsToken = Boolean(result.needsToken);
+      state.empty = Boolean(result.empty);
       if (note) note.textContent = describeResult(result);
       renderFromState();
     }).catch(function (error) {

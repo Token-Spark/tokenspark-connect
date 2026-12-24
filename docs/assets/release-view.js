@@ -105,9 +105,11 @@
   function renderStatus(data) {
     var sourceText = data.source === 'github'
       ? '数据来源：GitHub Releases API（实时）'
-      : data.needsToken
-        ? '数据来源：本地打包清单（GitHub Releases 需要授权访问，可配置只读 Token）'
-        : '数据来源：本地打包清单（GitHub Releases 暂无可用版本）';
+      : data.empty
+        ? '数据来源：本地打包清单（GitHub Releases 暂无可用版本）'
+        : data.needsToken
+          ? '数据来源：本地打包清单（GitHub Releases 需要授权访问，可配置只读 Token）'
+          : '数据来源：本地打包清单（GitHub Releases 暂不可用）';
     var tokenButton = data.needsToken
       ? '<button type="button" data-action="token">' + (data.hasToken ? '更新 Token' : '配置只读 Token') + '</button>'
       : '';
@@ -125,7 +127,7 @@
       root.innerHTML = '<div class="release-latest"><p>暂无可下载的安装包，请稍后刷新或前往 GitHub Releases 查看。</p></div>';
       return;
     }
-    var pending = data.source === 'fallback' && !data.needsToken;
+    var pending = data.source === 'fallback' && Boolean(data.empty);
     root.innerHTML = renderLatest(releases[0], data.platform, pending) +
       renderHistory(releases, pending) +
       renderStatus(data);

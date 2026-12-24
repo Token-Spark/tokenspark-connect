@@ -114,7 +114,11 @@
           .map(normalizeGithubRelease)
           .filter(function (item) { return item.assets.length > 0; })
       };
-      if (manifest.releases.length === 0) throw new Error('没有可下载的安装包');
+      if (manifest.releases.length === 0) {
+        var emptyError = new Error('GitHub Releases 暂无已发布版本');
+        emptyError.code = 'empty';
+        throw emptyError;
+      }
       return manifest;
     });
   }
@@ -133,14 +137,15 @@
 
     return githubPromise.then(function (manifest) {
       writeCache(manifest);
-      return { manifest: manifest, source: 'github', error: null, needsToken: false };
+      return { manifest: manifest, source: 'github', error: null, needsToken: false, empty: false };
     }).catch(function (githubError) {
       return fetchFallbackManifest({ url: opts.fallbackUrl, timeoutMs: 6000 }).then(function (manifest) {
         return {
           manifest: manifest,
           source: 'fallback',
           error: githubError,
-          needsToken: githubError.status === 404 || githubError.status === 403
+          needsToken: githubError.status === 404 || githubError.status === 403,
+          empty: githubError.code === 'empty'
         };
       }).catch(function (fallbackError) {
         throw new Error('无法加载 Release 列表：GitHub API 返回 ' + githubError.message +
