@@ -97,6 +97,73 @@
     renderVersions();
   }
 
+  function initAgentRotator() {
+    var wordEl = document.getElementById('agent-word');
+    if (!wordEl) return;
+    var box = wordEl.parentNode;
+    var chips = document.querySelectorAll('.agent-chip');
+    var words = ['WorkBuddy', 'ChatGPT', 'Claude Code', 'Codex'];
+    var index = 0;
+    var timer = null;
+    var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    function syncChips() {
+      for (var i = 0; i < chips.length; i += 1) {
+        var on = Number(chips[i].getAttribute('data-agent-index')) === index;
+        chips[i].classList.toggle('is-current', on);
+        chips[i].setAttribute('aria-pressed', on ? 'true' : 'false');
+      }
+    }
+
+    function measure(text) {
+      var probe = document.createElement('span');
+      probe.className = 'agent-word-probe';
+      probe.textContent = text;
+      box.appendChild(probe);
+      var width = probe.getBoundingClientRect().width;
+      box.removeChild(probe);
+      return Math.ceil(width) + 2;
+    }
+
+    function apply(next, animate) {
+      index = ((next % words.length) + words.length) % words.length;
+      var text = words[index];
+      syncChips();
+      if (!animate || reduced) {
+        wordEl.textContent = text;
+        box.style.width = measure(text) + 'px';
+        return;
+      }
+      wordEl.classList.add('is-out');
+      setTimeout(function () {
+        wordEl.textContent = text;
+        box.style.width = measure(text) + 'px';
+        wordEl.classList.remove('is-out');
+        wordEl.classList.add('is-pre');
+        void wordEl.offsetWidth;
+        wordEl.classList.remove('is-pre');
+      }, 180);
+    }
+
+    function schedule() {
+      clearInterval(timer);
+      timer = setInterval(function () {
+        if (!document.hidden) apply(index + 1, true);
+      }, 2600);
+    }
+
+    for (var i = 0; i < chips.length; i += 1) {
+      chips[i].addEventListener('click', function (event) {
+        apply(Number(event.currentTarget.getAttribute('data-agent-index')), true);
+        schedule();
+      });
+    }
+
+    box.style.width = measure(words[0]) + 'px';
+    syncChips();
+    schedule();
+  }
+
   function buildAria2Command() {
     var asset = currentAsset();
     if (!asset) return '';
@@ -185,6 +252,7 @@
   }
 
   bindEvents();
+  initAgentRotator();
   loadReleases().then(function (release) {
     var asset = view.findAsset(release, state.targetKey) || (release && release.assets[0]);
     var sampleUrl = asset ? asset.downloadUrl :

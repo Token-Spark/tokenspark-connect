@@ -3,14 +3,14 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f4f7ff">
-  <meta name="description" content="Token Spark Connect：一键把 Claude Code、Codex / ChatGPT、WorkBuddy 接入 Token Spark。自动备份、一键还原，提供国内加速下载。">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="description" content="Token Spark Connect：一键为智能体接入前沿 AI 模型，支持 WorkBuddy、ChatGPT、Claude Code、Codex。自动备份、一键还原，提供国内加速下载。">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Token Spark Connect — 一键接入 AI 助手">
+  <meta property="og:title" content="Token Spark Connect — 一键为智能体接入前沿 AI 模型">
   <meta property="og:description" content="填入密钥即可自动完成配置，支持国内加速下载，随时一键还原。">
   <meta property="og:image" content="assets/screenshots/main.png">
   <meta name="twitter:card" content="summary_large_image">
-  <title>Token Spark Connect — 一键接入 AI 助手</title>
+  <title>Token Spark Connect — 一键为智能体接入前沿 AI 模型</title>
   <link rel="icon" href="assets/logo.png" type="image/png">
   <link rel="stylesheet" href="assets/style.css">
   <script src="assets/release-source.js" defer></script>
@@ -44,8 +44,8 @@
       <div class="wrap hero-grid">
         <div class="hero-copy">
           <p class="hero-badge">开源免费 · 中文界面 · <span id="hero-version">v0.1.4</span></p>
-          <h1>一键给 AI 助手<br><span class="accent">接上 Token Spark</span></h1>
-          <p class="lead">填入 Token Spark 密钥，自动完成备份、配置写入和连通测试。支持 Claude Code、Codex / ChatGPT 与 WorkBuddy，不满意随时一键还原。</p>
+          <h1>一键为<span class="agent-rotator"><span class="agent-word" id="agent-word">WorkBuddy</span></span><br><span class="accent">接入前沿 AI 模型</span></h1>
+          <p class="lead">填入 Token Spark 密钥，自动完成备份、配置写入和连通测试。支持 WorkBuddy、ChatGPT、Claude Code 等常用智能体应用，不满意随时一键还原。</p>
 
           <div class="dl-card" id="download">
             <div id="hero-card">
@@ -111,7 +111,13 @@
             <p>写入后自动测试服务是否可用，重启客户端即可正常对话。</p>
           </article>
         </div>
-        <p class="clients-line">支持 <strong>Claude Code</strong>、<strong>Codex / ChatGPT 桌面端</strong>、<strong>WorkBuddy</strong>。只有网页版 ChatGPT 也可以，工具里能一键复制 MCP 配置。</p>
+        <div class="agent-chips" role="group" aria-label="支持的智能体应用">
+          <button type="button" class="agent-chip is-current" data-agent-index="0">WorkBuddy</button>
+          <button type="button" class="agent-chip" data-agent-index="1">ChatGPT</button>
+          <button type="button" class="agent-chip" data-agent-index="2">Claude Code</button>
+          <button type="button" class="agent-chip" data-agent-index="3">Codex</button>
+        </div>
+        <p class="clients-line">点上方应用名可切换查看；客户端重启后生效。只有网页版 ChatGPT 也可以，软件里能一键复制 MCP 配置。</p>
       </div>
     </section>
 
