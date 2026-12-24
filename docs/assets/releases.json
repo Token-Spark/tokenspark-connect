@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "repository": "Token-Spark/tokenspark-connect",
+  "source": "local",
+  "generatedAt": "2026-12-24T12:59:11.603Z",
+  "releases": [
+    {
+      "tag": "v0.1.4",
+      "name": "v0.1.4",
+      "version": "0.1.4",
+      "publishedAt": "2026-12-21T10:20:09.295Z",
+      "prerelease": false,
+      "draft": false,
+      "notes": "",
+      "url": "https://github.com/Token-Spark/tokenspark-connect/releases/tag/v0.1.4",
+      "assets": [
+        {
+          "name": "tokenspark-connect-0.1.4-win-x64.exe",
+          "platform": "windows",
+          "arch": "x64",
+          "kind": "installer",
+          "size": 113354992,
+          "sha512": "cC9T5AB8AM67d8cvyJT0ZQ5xOIR2ctmY8R956Ub9g28+V+zZTw1EftrhMf10jNEssKknsf53+AnhkR+kX/3RwQ==",
+          "downloadCount": 0,
+          "downloadUrl": "https://github.com/Token-Spark/tokenspark-connect/releases/download/v0.1.4/tokenspark-connect-0.1.4-win-x64.exe"
+        },
+        {
+          "name": "tokenspark-connect-0.1.4-mac-arm64.zip",
+          "platform": "macos",
+          "arch": "arm64",
+          "kind": "archive",
+          "size": 115098946,
+          "sha512": "WMkAKPmlNVskQPalDKW5g7v5R9xoDzTiCDlI6yQBx/LM/ZOkGCqQaQ1Qtj5+njL9CgvBtkmclc0bStrvE1splg==",
+          "downloadCount": 0,
+          "downloadUrl": "https://github.com/Token-Spark/tokenspark-connect/releases/download/v0.1.4/tokenspark-connect-0.1.4-mac-arm64.zip"
+        },
+        {
+          "name": "tokenspark-connect-0.1.4-mac-x64.zip",
+          "platform": "macos",
+          "arch": "x64",
+          "kind": "archive",
+          "size": 119246794,
+          "sha512": "x1yU/6ZGFdgjx5suC+C4xr7V41uaU9x672ZPXoQIUX4UzPmXF+gZajaWaS1I0HW4hEAzDtnJby018PAwLG8S6g==",
+          "downloadCount": 0,
+          "downloadUrl": "https://github.com/Token-Spark/tokenspark-connect/releases/download/v0.1.4/tokenspark-connect-0.1.4-mac-x64.zip"
+        }
+      ]
+    },
+    {
+      "tag": "v0.1.3",
+      "name": "v0.1.3",
+      "version": "0.1.3",
+      "publishedAt": "2026-12-18T16:44:38.996Z",
+      "prerelease": false,
+      "draft": false,
+      "notes": "",
+      "url": "https://github.com/Token-Spark/tokenspark-connect/releases/tag/v0.1.3",
+      "assets": [
+        {
+          "name": "tokenspark-connect-0.1.3-win-x64.exe",
+          "platform": "windows",
+          "arch": "x64",
+          "kind": "installer",
+          "size": 121613136,
+          "sha512": "0BfxdL9hG3Ij/62nZ7s850QD2YMIgRF9lopi7uLnens9cWiPMrWuOxdiiSkdFFrDGIVfvoyJZNL3jof5qRxJfA==",
+          "downloadCount": 0,
+          "downloadUrl": "https://github.com/Token-Spark/tokenspark-connect/releases/download/v0.1.3/tokenspark-connect-0.1.3-win-x64.exe"
+        }
+      ]
+    }
+  ]
+}
