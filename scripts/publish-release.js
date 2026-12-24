@@ -97,7 +97,8 @@ function requestJson(method, url, token, body) {
 
 function uploadAsset(uploadUrl, token, asset) {
   return new Promise((resolve, reject) => {
-    const urlObj = new URL(`${uploadUrl}?name=${encodeURIComponent(asset.name)}`);
+    const urlObj = new URL(String(uploadUrl).replace(/\{[^}]*\}/g, ''));
+    urlObj.searchParams.set('name', asset.name);
     const request = https.request({
       method: 'POST',
       hostname: urlObj.hostname,

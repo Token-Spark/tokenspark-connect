@@ -4,6 +4,29 @@
 
 **当前版本：0.1.4。界面用三张卡：Claude Code、Codex / ChatGPT（合并卡）、WorkBuddy；都走同一套“备份 → 写入 → 健康检查 → 可还原”一键流程。Codex CLI 与 ChatGPT 桌面端共用 `~/.codex/config.toml`，所以合成一张卡、一个主按钮；网页版 ChatGPT 没有可写配置，卡内另留一个「生成并复制 MCP 配置」次要入口。**
 
+## 下载与安装
+
+- **项目主页（推荐）**：https://token-spark.github.io/tokenspark-connect/ —— 自动识别系统、列出各平台安装包与 SHA-512。
+- **GitHub Releases**：https://github.com/Token-Spark/tokenspark-connect/releases/latest
+
+当前版本 `v0.1.4` 直链：
+
+| 平台 | 安装包 |
+|---|---|
+| Windows x64 | [tokenspark-connect-0.1.4-win-x64.exe](https://github.com/Token-Spark/tokenspark-connect/releases/download/v0.1.4/tokenspark-connect-0.1.4-win-x64.exe) |
+| macOS Apple Silicon (arm64) | [tokenspark-connect-0.1.4-mac-arm64.zip](https://github.com/Token-Spark/tokenspark-connect/releases/download/v0.1.4/tokenspark-connect-0.1.4-mac-arm64.zip) |
+| macOS Intel (x64) | [tokenspark-connect-0.1.4-mac-x64.zip](https://github.com/Token-Spark/tokenspark-connect/releases/download/v0.1.4/tokenspark-connect-0.1.4-mac-x64.zip) |
+
+macOS 包为未公证的 zip，首次打开如被 Gatekeeper 拦截，可右键「打开」或在「系统设置 → 隐私与安全性」中允许。
+
+发布新版本（上传 `release/` 与 `release-mac-<version>/` 下安装包到同名 tag 的 Release）：
+
+```bash
+GITHUB_TOKEN=<具备 Contents 写权限的令牌> node scripts/publish-release.js
+```
+
+站点源码位于 `docs/`，由 GitHub Pages 从 `main` 分支 `/docs` 自动发布。
+
 ## 1. 简洁 GUI 与真实截图
 
 默认内容窗口为 900×640，首屏显示三张卡：Claude Code、Codex / ChatGPT、WorkBuddy。验证 Key 后点击卡片主按钮，配置确认、脱敏 diff、应用与还原均在原卡片内完成，不弹多层配置窗口。
