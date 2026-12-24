@@ -25,7 +25,7 @@
       if (note) {
         note.textContent = result.source === 'github'
           ? '自动同步自 GitHub Releases，选择操作系统即可下载。'
-          : 'GitHub Releases 当前不可公开访问，已展示本地打包清单；可配置只读 Token 获取实时 Release。';
+          : 'GitHub Releases 暂未发布可用安装包，已展示本地打包清单；发布 Release 后将自动同步实时版本。';
       }
       view.render(root, {
         manifest: result.manifest,
