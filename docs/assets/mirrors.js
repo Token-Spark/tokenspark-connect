@@ -116,7 +116,7 @@
     var timer = setTimeout(function () { controller.abort(); }, timeout);
     var start = performance.now();
     var init = { method: 'GET', mode: line.cors ? 'cors' : 'no-cors', signal: controller.signal, cache: 'no-store' };
-    if (line.cors) init.headers = { Range: 'bytes=0-524287' };
+    if (line.cors) init.headers = { Range: 'bytes=0-262143' };
 
     return fetch(url, init).then(function (response) {
       var ttfb = (performance.now() - start) / 1000;
@@ -126,7 +126,7 @@
         return { ok: true, speed: null, ttfb: ttfb, score: ttfbScore(ttfb), precise: false };
       }
       if (!response.ok) throw new Error('HTTP ' + response.status);
-      return readStream(response, 524288).then(function (bytes) {
+      return readStream(response, 262144).then(function (bytes) {
         var seconds = Math.max((performance.now() - start) / 1000, 0.05);
         var speed = bytes / seconds;
         return { ok: true, speed: speed, ttfb: ttfb, score: speed, precise: true };
@@ -198,7 +198,7 @@
 
   function formatSpeed(result) {
     if (!result) return '';
-    if (!result.ok) return '较慢';
+    if (!result.ok) return '连不上';
     if (result.precise && result.speed) {
       var mb = result.speed / 1024 / 1024;
       if (mb >= 1) return (mb >= 10 ? mb.toFixed(0) : mb.toFixed(1)) + ' MB/s';

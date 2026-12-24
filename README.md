@@ -6,7 +6,7 @@
 
 ## 下载与安装
 
-- **项目主页（推荐）**：https://token-spark.github.io/tokenspark-connect/ —— 自动识别系统、列出各平台安装包与 SHA-512。
+- **项目主页（推荐）**：https://token-spark.github.io/tokenspark-connect/ —— 首屏即下载，自动测速选择国内加速镜像（也可切换官方直连），支持复制多线程下载命令与 SHA-512 校验。
 - **GitHub Releases**：https://github.com/Token-Spark/tokenspark-connect/releases/latest
 
 当前版本 `v0.1.4` 直链：
