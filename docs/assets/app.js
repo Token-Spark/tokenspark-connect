@@ -8,12 +8,34 @@
   var note = document.getElementById('release-source-note');
   var dialog = document.getElementById('token-dialog');
   var tokenInput = document.getElementById('token-input');
-  var state = { platform: source.detectPlatform(), manifest: null, source: '', hasToken: Boolean(source.getToken()) };
+  var state = {
+    platform: source.detectPlatform(),
+    manifest: null,
+    source: '',
+    hasToken: Boolean(source.getToken()),
+    needsToken: false
+  };
 
   function describeLoad(hasToken) {
     if (note) note.textContent = hasToken
-      ? '正在使用 GitHub Token 读取私有仓库 Releases…'
+      ? '正在使用 GitHub Token 读取 Releases…'
       : '正在从 GitHub Releases 获取最新版本…';
+  }
+
+  function describeResult(result) {
+    if (result.source === 'github') return '自动同步自 GitHub Releases，选择操作系统即可下载。';
+    if (result.needsToken) return 'GitHub Releases 需要授权访问，已展示本地打包清单；可配置只读 Token 获取实时 Release。';
+    return 'GitHub Releases 暂未发布可用安装包，已展示本地打包清单；发布 Release 后将自动同步实时版本。';
+  }
+
+  function renderFromState() {
+    view.render(root, {
+      manifest: state.manifest,
+      source: state.source,
+      platform: state.platform,
+      hasToken: state.hasToken,
+      needsToken: state.needsToken
+    });
   }
 
   function load() {
@@ -22,31 +44,13 @@
       state.manifest = result.manifest;
       state.source = result.source;
       state.hasToken = Boolean(source.getToken());
-      if (note) {
-        note.textContent = result.source === 'github'
-          ? '自动同步自 GitHub Releases，选择操作系统即可下载。'
-          : 'GitHub Releases 暂未发布可用安装包，已展示本地打包清单；发布 Release 后将自动同步实时版本。';
-      }
-      view.render(root, {
-        manifest: result.manifest,
-        source: result.source,
-        platform: state.platform,
-        hasToken: state.hasToken
-      });
+      state.needsToken = Boolean(result.needsToken);
+      if (note) note.textContent = describeResult(result);
+      renderFromState();
     }).catch(function (error) {
       if (note) note.textContent = '加载失败：' + error.message;
       root.innerHTML = '<div class="release-latest"><p>' + error.message +
         ' <a href="https://github.com/' + source.REPO + '/releases" target="_blank" rel="noopener noreferrer">前往 GitHub Releases</a></p></div>';
-    });
-  }
-
-  function handlePlatformClick(button) {
-    state.platform = button.getAttribute('data-platform');
-    view.render(root, {
-      manifest: state.manifest,
-      source: state.source,
-      platform: state.platform,
-      hasToken: state.hasToken
     });
   }
 
@@ -67,9 +71,14 @@
   root.addEventListener('click', function (event) {
     var button = event.target.closest('button');
     if (!button) return;
+    var platform = button.getAttribute('data-platform');
+    if (platform) {
+      state.platform = platform;
+      renderFromState();
+      return;
+    }
     var action = button.getAttribute('data-action');
-    if (button.getAttribute('data-platform')) handlePlatformClick(button);
-    else if (action === 'sha') handleShaClick(button);
+    if (action === 'sha') handleShaClick(button);
     else if (action === 'refresh') load();
     else if (action === 'token') {
       tokenInput.value = source.getToken();

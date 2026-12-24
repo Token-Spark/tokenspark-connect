@@ -16,7 +16,7 @@
     return /^https:\/\//i.test(url || '') ? url : '';
   }
 
-  function renderAsset(asset) {
+  function renderAsset(asset, pending) {
     var size = source.formatBytes(asset.size);
     var arch = ARCH_LABELS[asset.arch] || asset.arch;
     var meta = [size, arch, asset.kind === 'installer' ? 'NSIS 安装包' : 'zip 压缩包'];
@@ -28,20 +28,22 @@
     var shaToggle = asset.sha512
       ? '<button type="button" class="sha-toggle" data-action="sha">SHA-512</button>'
       : '';
+    var action = pending
+      ? '<span class="badge badge-warn">待发布到 GitHub Releases</span>'
+      : href
+        ? '<a class="btn btn-primary btn-sm" href="' + escapeHtml(href) + '" download>下载</a>'
+        : '<span class="badge badge-warn">下载地址不可用</span>';
     return '<div class="asset-item">' +
       '<div class="asset-main">' +
         '<div class="asset-name">' + escapeHtml(asset.name) + '</div>' +
         '<div class="asset-sub">' + meta.map(escapeHtml).join('<span>·</span>') + '</div>' +
         shaBlock +
       '</div>' +
-      '<div class="asset-actions">' + shaToggle +
-        (href ? '<a class="btn btn-primary btn-sm" href="' + escapeHtml(href) + '" download>下载</a>'
-              : '<span class="badge badge-warn">下载地址不可用</span>') +
-      '</div>' +
+      '<div class="asset-actions">' + shaToggle + action + '</div>' +
     '</div>';
   }
 
-  function renderLatest(release, platform) {
+  function renderLatest(release, platform, pending) {
     var assets = release.assets.slice();
     var platforms = ['windows', 'macos'].filter(function (name) {
       return assets.some(function (asset) { return asset.platform === name; });
@@ -72,21 +74,25 @@
         '<span class="release-meta">' + escapeHtml(source.formatDate(release.publishedAt)) + '</span>' +
       '</div>' +
       tabs +
-      '<div class="asset-list" role="tabpanel">' + visible.map(renderAsset).join('') + '</div>' +
+      '<div class="asset-list" role="tabpanel">' +
+        visible.map(function (asset) { return renderAsset(asset, pending); }).join('') +
+      '</div>' +
       notes +
     '</div>';
   }
 
-  function renderHistory(releases) {
+  function renderHistory(releases, pending) {
     if (releases.length <= 1) return '';
     var rows = releases.slice(1).map(function (release) {
-      var links = release.assets.map(function (asset) {
-        var href = safeUrl(asset.downloadUrl);
-        return href
-          ? '<a href="' + escapeHtml(href) + '" download>' + escapeHtml(PLATFORM_LABELS[asset.platform] || asset.platform) +
-            ' ' + escapeHtml(asset.arch) + '</a>'
-          : '';
-      }).join('');
+      var links = pending
+        ? ''
+        : release.assets.map(function (asset) {
+            var href = safeUrl(asset.downloadUrl);
+            return href
+              ? '<a href="' + escapeHtml(href) + '" download>' + escapeHtml(PLATFORM_LABELS[asset.platform] || asset.platform) +
+                ' ' + escapeHtml(asset.arch) + '</a>'
+              : '';
+          }).join('');
       return '<div class="history-row"><strong>' + escapeHtml(release.tag) + '</strong>' +
         '<span>' + escapeHtml(source.formatDate(release.publishedAt)) + '</span>' +
         '<div class="history-links">' + links +
@@ -99,12 +105,16 @@
   function renderStatus(data) {
     var sourceText = data.source === 'github'
       ? '数据来源：GitHub Releases API（实时）'
-      : '数据来源：本地打包清单（GitHub API 暂不可用，可配置 Token 访问私有仓库）';
-    var tokenLabel = data.hasToken ? '更新 Token' : '配置私有仓库 Token';
+      : data.needsToken
+        ? '数据来源：本地打包清单（GitHub Releases 需要授权访问，可配置只读 Token）'
+        : '数据来源：本地打包清单（GitHub Releases 暂无可用版本）';
+    var tokenButton = data.needsToken
+      ? '<button type="button" data-action="token">' + (data.hasToken ? '更新 Token' : '配置只读 Token') + '</button>'
+      : '';
     return '<div class="release-status">' +
       '<span>' + sourceText + '</span>' +
       '<button type="button" data-action="refresh">刷新</button>' +
-      '<button type="button" data-action="token">' + tokenLabel + '</button>' +
+      tokenButton +
       '<a href="https://github.com/' + source.REPO + '/releases" target="_blank" rel="noopener noreferrer">在 GitHub 查看全部</a>' +
     '</div>';
   }
@@ -115,8 +125,9 @@
       root.innerHTML = '<div class="release-latest"><p>暂无可下载的安装包，请稍后刷新或前往 GitHub Releases 查看。</p></div>';
       return;
     }
-    root.innerHTML = renderLatest(releases[0], data.platform) +
-      renderHistory(releases) +
+    var pending = data.source === 'fallback' && !data.needsToken;
+    root.innerHTML = renderLatest(releases[0], data.platform, pending) +
+      renderHistory(releases, pending) +
       renderStatus(data);
   }
 

@@ -259,8 +259,8 @@ npm run dist:mac         # macOS dmg + zip</code></pre>
 
   <dialog id="token-dialog" class="token-dialog" aria-labelledby="token-dialog-title">
     <form method="dialog" id="token-form">
-      <h2 id="token-dialog-title">访问私有仓库 Release</h2>
-      <p>仓库未公开时，GitHub API 需要只读 Token 才能读取 Release 与下载地址。Token 仅保存在当前浏览器会话中，不会写入服务器或第三方。</p>
+      <h2 id="token-dialog-title">配置只读 GitHub Token</h2>
+      <p>当 GitHub API 访问受限（限流或需要授权）时，可填入只读 Token 读取 Release 与下载地址。Token 仅保存在当前浏览器会话中，不会写入服务器或第三方。</p>
       <label for="token-input">GitHub Personal Access Token（Contents: Read）</label>
       <input id="token-input" type="password" autocomplete="off" spellcheck="false" placeholder="ghp_… / github_pat_…">
       <div class="dialog-actions">
