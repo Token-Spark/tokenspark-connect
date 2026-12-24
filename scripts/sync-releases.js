@@ -136,6 +136,18 @@ async function collectLocal() {
   });
 }
 
+function buildLocalFileIndex() {
+  const index = new Map();
+  for (const entry of fs.readdirSync(ROOT, { withFileTypes: true })) {
+    if (!entry.isDirectory() || !/^release/.test(entry.name)) continue;
+    const dir = path.join(ROOT, entry.name);
+    for (const fileName of fs.readdirSync(dir)) {
+      if (classifyAsset(fileName) && !index.has(fileName)) index.set(fileName, path.join(dir, fileName));
+    }
+  }
+  return index;
+}
+
 function compareVersionDesc(left, right) {
   const a = left.split('.').map(Number);
   const b = right.split('.').map(Number);
@@ -159,7 +171,16 @@ async function collectFromGithub(repo, token) {
   }
   const data = await response.json();
   if (!Array.isArray(data)) fail('GitHub API 响应格式不符合预期', '检查仓库地址与 API 返回内容。');
-  return data
+  const localFiles = buildLocalFileIndex();
+  const hashCache = new Map();
+  const localSha512 = async (name) => {
+    if (hashCache.has(name)) return hashCache.get(name);
+    const filePath = localFiles.get(name);
+    const value = filePath ? await fileSha512Base64(filePath) : '';
+    hashCache.set(name, value);
+    return value;
+  };
+  const releases = data
     .filter((item) => !item.draft)
     .map((item) => ({
       tag: item.tag_name,
@@ -186,6 +207,12 @@ async function collectFromGithub(repo, token) {
         .filter(Boolean)
     }))
     .filter((item) => item.assets.length > 0);
+  for (const release of releases) {
+    for (const asset of release.assets) {
+      asset.sha512 = await localSha512(asset.name);
+    }
+  }
+  return releases;
 }
 
 async function main() {

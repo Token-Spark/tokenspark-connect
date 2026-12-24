@@ -10,8 +10,11 @@
  *   GITHUB_TOKEN       必填（classic: repo；fine-grained: Contents Read and write）
  *   GITHUB_REPOSITORY  默认 Token-Spark/tokenspark-connect
  *
+ * 可选参数：
+ *   --target <commitish>  新建 Release 时 tag 指向的提交（默认 main；补发历史版本时指定对应提交）
+ *
  * 资产来源目录（按文件名去重，仅收 .exe / .dmg / .zip）：
- *   release/  release-mac-<version>/
+ *   release/  release-mac-<version>/  release-mac/  release-nsis/
  */
 const fs = require('node:fs');
 const path = require('node:path');
@@ -27,11 +30,12 @@ function fail(message, hint) {
 }
 
 function parseArgs(argv) {
-  const options = { tag: '', dryRun: false };
+  const options = { tag: '', dryRun: false, target: '' };
   for (let i = 0; i < argv.length; i += 1) {
     if (argv[i] === '--dry-run') options.dryRun = true;
     else if (argv[i] === '--tag' && argv[i + 1]) options.tag = argv[++i];
-    else fail(`未知参数：${argv[i]}`, '支持 --tag <vX.Y.Z> 与 --dry-run。');
+    else if (argv[i] === '--target' && argv[i + 1]) options.target = argv[++i];
+    else fail(`未知参数：${argv[i]}`, '支持 --tag <vX.Y.Z>、--target <commit> 与 --dry-run。');
   }
   return options;
 }
@@ -49,7 +53,7 @@ function resolveVersion(tag) {
 }
 
 function collectAssets(version) {
-  const dirs = ['release', `release-mac-${version}`, 'release-mac'];
+  const dirs = ['release', `release-mac-${version}`, 'release-mac', 'release-nsis'];
   const byName = new Map();
   for (const dirName of dirs) {
     const dir = path.join(ROOT, dirName);
@@ -135,19 +139,21 @@ function releaseBody(version) {
   ].join('\n');
 }
 
-async function ensureRelease(repo, tag, token) {
+async function ensureRelease(repo, tag, token, target) {
   const existing = await requestJson('GET', `https://api.github.com/repos/${repo}/releases/tags/${tag}`, token);
   if (existing.status === 200) return { release: existing.data, created: false };
   if (existing.status !== 404) {
     fail(`查询 Release 失败：HTTP ${existing.status}`, existing.raw.slice(0, 200) || '检查网络与 Token 权限。');
   }
-  const created = await requestJson('POST', `https://api.github.com/repos/${repo}/releases`, token, {
+  const body = {
     tag_name: tag,
     name: tag,
     body: releaseBody(tag.replace(/^v/i, '')),
     draft: false,
     prerelease: false
-  });
+  };
+  if (target) body.target_commitish = target;
+  const created = await requestJson('POST', `https://api.github.com/repos/${repo}/releases`, token, body);
   if (created.status !== 201) {
     fail(`创建 Release 失败：HTTP ${created.status}`, created.raw.slice(0, 300) || '确认 Token 具备 Contents 写入权限。');
   }
@@ -173,7 +179,7 @@ async function main() {
     fail('缺少 GITHUB_TOKEN', '设置环境变量 GITHUB_TOKEN 后重试；Token 需具备仓库 Contents 写入权限。');
   }
 
-  const { release, created } = await ensureRelease(repo, tag, token);
+  const { release, created } = await ensureRelease(repo, tag, token, args.target);
   console.log(`[publish-release] Release ${created ? '已创建' : '已存在'}：${release.html_url}`);
 
   const existingNames = new Set((release.assets || []).map((item) => item.name));
